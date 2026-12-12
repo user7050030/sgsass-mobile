@@ -41,6 +41,8 @@ public final class LanQr {
     private static volatile int port = 0;
     private static ExecutorService pool;
     private static volatile byte[] png = null;
+    private static volatile String mime = "image/png";
+    private static volatile boolean shotMode = false;
     private static volatile String title = "";
     private static volatile String sub = "";
     private static volatile long version = 0;
@@ -99,6 +101,27 @@ public final class LanQr {
             }
         } catch (Throwable ignored) {}
         if (b != null) png = b;
+        mime = "image/png";
+        shotMode = false;
+        title = ttl == null ? "" : ttl;
+        sub = subText == null ? "" : subText;
+        version = System.currentTimeMillis();
+    }
+
+    /** 投屏模式：整张截图，按比例铺满，不走二维码的方形限制 */
+    public static void setShot(String dataUrl, String ttl, String subText) {
+        byte[] b = null;
+        String type = "image/jpeg";
+        try {
+            int p = dataUrl == null ? -1 : dataUrl.indexOf(',');
+            if (p > 0 && dataUrl.startsWith("data:image")) {
+                if (dataUrl.startsWith("data:image/png")) type = "image/png";
+                b = android.util.Base64.decode(dataUrl.substring(p + 1), android.util.Base64.DEFAULT);
+            }
+        } catch (Throwable ignored) {}
+        if (b != null) png = b;
+        mime = type;
+        shotMode = true;
         title = ttl == null ? "" : ttl;
         sub = subText == null ? "" : subText;
         version = System.currentTimeMillis();
@@ -181,7 +204,7 @@ public final class LanQr {
                     write(out, 404, "text/plain; charset=utf-8", "no qr".getBytes(StandardCharsets.UTF_8));
                     return;
                 }
-                out.write(("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n"
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: " + mime + "\r\n"
                         + "Cache-Control: no-store\r\nContent-Length: " + b.length + "\r\n"
                         + "Connection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
                 out.write(b);
@@ -228,7 +251,7 @@ public final class LanQr {
         StringBuilder s = new StringBuilder();
         s.append("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">")
          .append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
-         .append("<title>扫码 · 三国杀手机助手</title>")
+         .append("<title>").append(shotMode ? "屏幕投屏" : "扫码").append(" · 三国杀手机助手</title>")
          .append("<style>")
          .append("html,body{margin:0;min-height:100%;background:#f3efe5;color:#1b1610;")
          .append("font-family:-apple-system,'PingFang SC','Noto Sans SC',system-ui,sans-serif}")
@@ -237,13 +260,14 @@ public final class LanQr {
          .append("h1{font-size:19px;font-weight:600;letter-spacing:1px;margin:0;text-align:center}")
          .append(".box{background:#fff;border-radius:20px;padding:14px;box-shadow:0 12px 44px rgba(60,40,10,.18)}")
          .append("img{display:block;width:min(74vw,440px);height:min(74vw,440px)}")
+         .append("img.shot{width:min(94vw,1200px);height:auto;max-height:86vh;object-fit:contain;border-radius:10px}")
          .append(".sub{font-size:14px;color:#6b6152;text-align:center;max-width:540px;line-height:1.65;margin:0}")
          .append(".ft{font-size:12px;color:#9a8f7c;letter-spacing:.5px}")
          .append(".off{font-size:13px;color:#a2453a;text-align:center}")
          .append("</style></head><body><div class=\"w\">")
-         .append("<h1 id=\"t\">正在取码…</h1>")
-         .append("<div class=\"box\"><img id=\"q\" alt=\"二维码\" src=\"/qr.png\"></div>")
-         .append("<p class=\"sub\" id=\"s\">把另一台设备上的扫码器对着这块屏幕</p>")
+         .append("<h1 id=\"t\">").append(shotMode ? "正在投屏…" : "正在取码…").append("</h1>")
+         .append("<div class=\"box\"><img id=\"q\" class=\"").append(shotMode ? "shot" : "").append("\" alt=\"\" src=\"/qr.png\"></div>")
+         .append("<p class=\"sub\" id=\"s\">").append(shotMode ? "同一 WiFi 下打开即可看到手机当前画面" : "把另一台设备上的扫码器对着这块屏幕").append("</p>")
          .append("<p class=\"ft\">三国杀手机助手 · 仅局域网可访问，手机上停止后立即失效</p>")
          .append("</div><script>")
          .append("var v=-1,bad=0,t0=0;")

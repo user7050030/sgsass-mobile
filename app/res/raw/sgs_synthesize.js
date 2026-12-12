@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         三国杀·体验优化综合插件
 // @namespace    https://github.com/user7050030/sgs-synthesize-plugin
-// @version      1.2.3
-// @description  设置展示搜索、立即去红点/新标、锦囊袋圆点入口、屏蔽对手发言/皮肤特效/武将台词。（手机端精简版：不含快捷键截图与 /sound 语音功能）
+// @version      1.3.0
+// @description  设置展示搜索、立即去红点/新标、锦囊袋圆点入口、屏蔽对手发言/皮肤特效/武将台词、/sound 台词搜索、内置语音试听与发送、快捷键连拍截图（叠音音效，预设：无 / 保存音 / 提示音 / 截图音 / 快门音）。
 // @author       Tihaon7050030
 // @updateURL    https://raw.githubusercontent.com/user7050030/sgs-synthesize-plugin/main/sgs-synthesize-plugin.user.js
 // @downloadURL  https://raw.githubusercontent.com/user7050030/sgs-synthesize-plugin/main/sgs-synthesize-plugin.user.js
@@ -26,7 +26,7 @@
   if (window.__SGS_SYNTHESIZE__) return;
   window.__SGS_SYNTHESIZE__ = true;
 
-  const VERSION = '1.2.3';
+  const VERSION = '1.3.0';
   const AUTHOR = 'Tihaon7050030';
   const STORE_KEY = 'sgs-synthesize:settings:v2';
   const CSS_ID = 'sgs-syn-css';
@@ -56,8 +56,7 @@
     shotSoundPreset: 'save',
   };
 
-  const SEARCH_DEBOUNCE = 360;
-  const SEARCH_COOLDOWN = 420;
+  const SEARCH_DEBOUNCE = 240;
 
   const uiState = {
     capturingHotkey: false,
@@ -75,6 +74,22 @@
       return fallback;
     }
   };
+
+  const yieldToMain = (() => {
+    if (typeof MessageChannel !== 'function') {
+      return () => new Promise(resolve => setTimeout(resolve, 0));
+    }
+    const channel = new MessageChannel();
+    const waiters = [];
+    channel.port1.onmessage = () => {
+      const resolve = waiters.shift();
+      if (resolve) resolve();
+    };
+    return () => new Promise(resolve => {
+      waiters.push(resolve);
+      channel.port2.postMessage(0);
+    });
+  })();
 
   const settings = Object.assign({}, DEFAULTS, (() => {
     try {
@@ -309,6 +324,7 @@
         background: rgba(0, 0, 0, .28); object-fit: cover;
         box-shadow: 0 2px 7px rgba(0, 0, 0, .32);
       }
+      .sgs-syn-phrase-avatar:not([src]) { visibility: hidden; }
       .sgs-syn-phrase-meta b { color: #d9bb7e; font-weight: 600; }
       .sgs-syn-phrase-meta i { font-style: normal; color: #a9946d; }
       .sgs-syn-phrase-meta em { font-style: normal; color: #8fae9a; }
@@ -1586,12 +1602,25 @@
     generalHeadSkin: new Map(),
     searchCache: new Map(),
     error: '',
+    errorAt: 0,
+    loadMs: 0,
     query: '',
     statusEls: [],
   };
 
   const skillNameCache = new Map();
   const headUrlCache = new Map();
+  const generalDescriptorCache = new Map();
+
+  function generalDescriptorOf(id) {
+    const gid = Number(id);
+    if (!gid) return null;
+    if (generalDescriptorCache.has(gid)) return generalDescriptorCache.get(gid);
+    const J = window.__JND;
+    const descriptor = J && typeof J.getGeneralHeadDescriptor === 'function' ? safe(() => J.getGeneralHeadDescriptor(gid), null) : null;
+    generalDescriptorCache.set(gid, descriptor);
+    return descriptor;
+  }
 
   function resolveSkillName(skillId) {
     const id = Number(skillId);
@@ -1642,11 +1671,11 @@
     return '';
   }
 
-  function generalHeadUrls(generalId, skinId) {
+  function generalHeadUrls(generalId, skinId, withDescriptor) {
     const id = Number(generalId);
     const sid = Number(skinId);
     if (!id && !sid) return [];
-    const cacheKey = `${id}|${sid}`;
+    const cacheKey = `${id}|${sid}|${withDescriptor === false ? 'base' : 'full'}`;
     if (headUrlCache.has(cacheKey)) return headUrlCache.get(cacheKey);
     const urls = [];
     const add = value => {
@@ -1683,8 +1712,8 @@
     }
 
     const J = window.__JND;
-    if (id && J && typeof J.getGeneralHeadDescriptor === 'function') {
-      const descriptor = safe(() => J.getGeneralHeadDescriptor(id), null);
+    if (withDescriptor !== false && id) {
+      const descriptor = generalDescriptorOf(id);
       add(descriptorUrl(descriptor));
     }
     if (id && cat && cat.defaultSkin && cat.defaultSkin[id]) add(cat.defaultSkin[id]);
@@ -1749,12 +1778,12 @@
         const row = rows[index];
         if (row && !row.hay) prepareSoundRow(row);
       }
-      if (index < rows.length) setTimeout(step, 24);
+      if (index < rows.length) yieldToMain().then(step);
     };
-    setTimeout(step, 0);
+    yieldToMain().then(step);
   }
 
-  function buildSoundIndex(cat) {
+  async function buildSoundIndex(cat) {
     const rows = [];
     const seen = new Set();
     const generalName = cat.generalName || {};
@@ -1794,6 +1823,8 @@
       return itemName[item] || '';
     };
 
+    let skinCount = 0;
+    let built = 0;
     for (const skinId of Object.keys(chatMap)) {
       const entries = chatMap[skinId];
       if (!Array.isArray(entries)) continue;
@@ -1808,6 +1839,7 @@
         const texts = entry[5];
         if (!confId || !Array.isArray(texts)) continue;
         let general = resolvedGids.map(nameOf).filter(Boolean).join('、');
+        if (!general) continue;
         const skin = skinOf(skinId);
         const skill = resolveSkillName(skillId);
         for (const item of texts) {
@@ -1819,7 +1851,7 @@
           const key = `${confId}_${index}`;
           if (seen.has(key)) continue;
           seen.add(key);
-          rows.push(prepareSoundRow({
+          rows.push({
             key,
             text: phrase,
             general,
@@ -1831,9 +1863,16 @@
             tag,
             sound: soundUrl,
             source: 'catalog',
-          }));
+          });
+          built++;
+          if (built >= 3000) {
+            built = 0;
+            await yieldToMain();
+          }
         }
       }
+      skinCount++;
+      if (skinCount % 20 === 0) await yieldToMain();
     }
 
     sound.rows = rows;
@@ -1842,6 +1881,7 @@
     sound.loaded = true;
     sound.loading = false;
     sound.error = '';
+    sound.errorAt = 0;
     sound.catalogKey = findCatalogKey();
     updateSoundStatus();
     return rows;
@@ -1868,6 +1908,7 @@
       const row = Object.assign({ key: k, text: String(text), general: String(extra && extra.general || general || ''), skin: String(extra && extra.skin || ''), skill: String(extra && extra.skill || ''), skillId: Number(extra && extra.skillId) || 0, tag: '', sound: '', source: 'runtime' }, extra || {});
       row.generalId = Number(row.generalId) || selfGeneralId || 0;
       row.skinId = Number(row.skinId) || selfSkinId || 0;
+      if (!row.general) return;
       rows.push(prepareSoundRow(row));
     };
 
@@ -1900,9 +1941,33 @@
     return rows;
   }
 
+  const SOUND_ROWS_CACHE_KEY = 'soundRows:v2';
+
+  async function readSoundRowsCache(catalogKey) {
+    try {
+      if (typeof shotGet !== 'function') return null;
+      const record = await shotGet(SOUND_ROWS_CACHE_KEY);
+      if (!record || record.catalogKey !== catalogKey || !Array.isArray(record.rows) || !record.rows.length) return null;
+      return record;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeSoundRowsCache(catalogKey) {
+    try {
+      if (typeof shotSet !== 'function' || !sound.rows.length) return;
+      const defaultSkin = (sound.catalog && sound.catalog.defaultSkin) || null;
+      shotSet(SOUND_ROWS_CACHE_KEY, { catalogKey, rows: sound.rows, defaultSkin }).catch(() => {});
+    } catch (_) {}
+  }
+
   function ensureSoundIndex() {
     if (sound.loaded) return Promise.resolve(sound.rows);
     if (sound.loading) return sound.promise || Promise.resolve(sound.rows);
+    if (sound.error && sound.errorAt && Date.now() - sound.errorAt < 15000 && !sound.rows.length) {
+      return Promise.resolve(sound.rows);
+    }
     const key = findCatalogKey();
     if (key && sound.catalogKey === key && sound.rows.length) {
       sound.loaded = true;
@@ -1914,7 +1979,38 @@
     sound.promise = (async () => {
       try {
         if (!key) throw new Error('未找到锦囊袋台词目录');
+        const startedAt = performance.now();
+        const cachedRows = await readSoundRowsCache(key);
+        if (cachedRows) {
+          const rows = cachedRows.rows;
+          const defaultSkin = cachedRows.defaultSkin || {};
+          const headMap = new Map();
+          for (const gid of Object.keys(defaultSkin)) {
+            const generalId = Number(gid);
+            const skinId = Number(defaultSkin[gid]);
+            if (generalId && skinId) headMap.set(generalId, skinId);
+          }
+          for (const row of rows) {
+            if (row.generalId && row.skinId && !headMap.has(row.generalId)) headMap.set(row.generalId, row.skinId);
+          }
+          sound.rows = rows;
+          sound.rowByKey = new Map(rows.map(row => [row.key, row]));
+          sound.catalog = { defaultSkin, skinItem: {}, skinRelation: {}, reverseSkinRelation: {} };
+          sound.generalHeadSkin = headMap;
+          headUrlCache.clear();
+          sound.searchCache.clear();
+          sound.loaded = true;
+          sound.loading = false;
+          sound.error = '';
+          sound.errorAt = 0;
+          sound.catalogKey = key;
+          sound.loadMs = Math.round(performance.now() - startedAt);
+          updateSoundStatus();
+          safe(() => console.info(`[SGS-SYN] 台词缓存命中 ${sound.loadMs}ms rows=${rows.length}`));
+          return sound.rows;
+        }
         const record = JSON.parse(localStorage.getItem(key) || '{}');
+        const recordAt = performance.now();
         let json;
         if (record.encoding === 'gzip-base64-v1' && record.data) {
           json = await gunzipBase64(record.data);
@@ -1923,18 +2019,26 @@
         } else {
           throw new Error('台词目录格式未知');
         }
+        const gunzipAt = performance.now();
         const parsed = JSON.parse(json);
+        const parseAt = performance.now();
         const cat = parsed.catalog || parsed;
         if (!cat || !cat.skinChatPhrase) throw new Error('台词目录缺少字段');
-        buildSoundIndex(cat);
+        await buildSoundIndex(cat);
+        writeSoundRowsCache(key);
+        const buildAt = performance.now();
+        sound.loadMs = Math.round(buildAt - startedAt);
+        safe(() => console.info(`[SGS-SYN] 台词索引 record=${Math.round(recordAt - startedAt)}ms gunzip=${Math.round(gunzipAt - recordAt)}ms parse=${Math.round(parseAt - gunzipAt)}ms build=${Math.round(buildAt - parseAt)}ms rows=${sound.rows.length}`));
       } catch (error) {
         sound.error = error && error.message ? error.message : String(error);
+        sound.errorAt = Date.now();
         const fallback = buildRuntimeIndex();
         if (fallback.length) {
           sound.rows = fallback;
           sound.rowByKey = new Map(fallback.map(row => [row.key, row]));
           sound.loaded = true;
           sound.error = '';
+          sound.errorAt = 0;
         }
       } finally {
         sound.loading = false;
@@ -1961,7 +2065,7 @@
     const text = sound.loading
       ? '台词库读取中…'
       : sound.loaded
-        ? `台词库：${sound.rows.length} 条`
+        ? `台词库：${sound.rows.length} 条${sound.loadMs ? ` · 索引 ${sound.loadMs}ms` : ''}`
         : sound.error
           ? `台词库不可用：${sound.error}`
           : '台词库未载入';
@@ -1970,10 +2074,33 @@
     }
   }
 
-  function searchSound(query, limit) {
+  const SEARCH_CHUNK = 4000;
+  const SEARCH_INTERVAL = 420;
+  const SEARCH_TIMEOUT = 4000;
+
+  const searchRuntime = {
+    queue: new Map(),
+    active: null,
+    timer: 0,
+    lastStart: 0,
+  };
+
+  function makeSearchToken() {
+    return {
+      cancelled: false,
+      cancel() {
+        this.cancelled = true;
+      },
+    };
+  }
+
+  async function searchSoundAsync(job) {
+    const query = job.query;
+    const limit = job.limit;
+    const token = job.token;
     const raw = String(query || '').trim().toLowerCase();
-    const tokens = raw.match(/[\u4e00-\u9fff]+|[a-z0-9]+/g) || [];
-    if (!tokens.length) {
+    const parts = raw.match(/[\u4e00-\u9fff]+|[a-z0-9]+/g) || [];
+    if (!parts.length) {
       return { list: sound.rows.slice(0, limit), total: sound.rows.length };
     }
     const cached = sound.searchCache.get(raw);
@@ -1981,27 +2108,40 @@
       return { list: cached.rows.slice(0, limit), total: cached.total };
     }
     const scored = [];
-    for (const row of sound.rows) {
-      if (!row.hay) prepareSoundRow(row);
-      if (!tokens.every(token => row.hay.indexOf(token) !== -1)) continue;
-      const general = row.generalLower;
-      const skin = row.skinLower;
-      const skill = row.skillLower;
-      const text = row.textLower;
-      const tag = row.tagLower;
-      let score = 0;
-      for (const token of tokens) {
-        if (general === token) score += 1400;
-        else if (general.indexOf(token) !== -1) score += 1000;
-        if (skin.indexOf(token) !== -1) score += 280;
-        if (skill.indexOf(token) !== -1) score += 240;
-        if (text.indexOf(token) !== -1) score += 60;
-        if (tag.indexOf(token) !== -1) score += 20;
+    const rows = sound.rows;
+    const startedAt = Date.now();
+    for (let index = 0; index < rows.length; index += SEARCH_CHUNK) {
+      if (token.cancelled || Date.now() - startedAt > SEARCH_TIMEOUT) return null;
+      const end = Math.min(rows.length, index + SEARCH_CHUNK);
+      for (let i = index; i < end; i++) {
+        const row = rows[i];
+        if (!row.general) continue;
+        if (!row.hay) prepareSoundRow(row);
+        if (!parts.every(part => row.hay.indexOf(part) !== -1)) continue;
+        const general = row.generalLower;
+        const skin = row.skinLower;
+        const skill = row.skillLower;
+        const text = row.textLower;
+        const tag = row.tagLower;
+        let score = 0;
+        for (const part of parts) {
+          if (general === part) score += 1400;
+          else if (general.indexOf(part) !== -1) score += 1000;
+          if (skin.indexOf(part) !== -1) score += 280;
+          if (skill.indexOf(part) !== -1) score += 240;
+          if (text.indexOf(part) !== -1) score += 60;
+          if (tag.indexOf(part) !== -1) score += 20;
+        }
+        if (general && general.indexOf(raw) !== -1) score += 700;
+        if (skin && skin.indexOf(raw) !== -1) score += 160;
+        scored.push({ row, score });
       }
-      if (general && general.indexOf(raw) !== -1) score += 700;
-      if (skin && skin.indexOf(raw) !== -1) score += 160;
-      scored.push({ row, score });
+      job.remaining = rows.length - end;
+      if (end < rows.length) await yieldToMain();
     }
+    if (token.cancelled) return null;
+    const elapsed = Date.now() - startedAt;
+    if (elapsed > 120) safe(() => console.info(`[SGS-SYN] 搜索耗时 ${elapsed}ms query=${raw} matches=${scored.length}`));
     scored.sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
       const ga = a.row.general || '';
@@ -2021,31 +2161,18 @@
     return { list: top.slice(0, limit), total: scored.length };
   }
 
-  function renderSoundResults(container, query, limit) {
-    if (!container) return;
-    container.__sgsSynQuery = query;
-    container.__sgsSynLimit = limit;
-    if (!sound.loaded && !sound.loading) {
-      ensureSoundIndex().then(() => renderSoundResults(container, query, limit));
-      container.innerHTML = '<div class="sgs-syn-empty">正在读取锦囊袋台词目录…</div>';
-      return;
-    }
-    if (sound.loading) {
-      container.innerHTML = '<div class="sgs-syn-empty">正在读取锦囊袋台词目录…</div>';
-      return;
-    }
-    if (!sound.rows.length) {
-      container.innerHTML = `<div class="sgs-syn-empty">${escapeHtml(sound.error || '暂时没有可用的台词，请先进入牌局。')}</div>`;
-      return;
-    }
-    const result = searchSound(query, limit);
+  function paintSoundResults(container, query, limit, result) {
+    container.__sgsSynRendered = query;
+    container.__sgsSynRenderedLimit = limit;
     container.__sgsSynTotal = result.total;
     const totalEl = container.parentElement && container.parentElement.querySelector('[data-sgs-syn-limit-total]');
     if (totalEl) totalEl.textContent = String(result.total);
     if (!result.list.length) {
       container.innerHTML = '<div class="sgs-syn-empty">没有匹配的台词，换个武将名或台词关键词试试。</div>';
+      container.__sgsSynAutoSend = false;
       return;
     }
+    const paintStart = performance.now();
     const html = result.list.map(row => {
       const general = row.general ? `<b>${escapeHtml(row.general)}</b>` : '';
       const skin = row.skin ? `<i>${escapeHtml(row.skin)}</i>` : '';
@@ -2077,6 +2204,122 @@
       };
       img.addEventListener('error', onError);
     }
+    const paintMs = Math.round(performance.now() - paintStart);
+    if (paintMs > 80) safe(() => console.info(`[SGS-SYN] 渲染 ${paintMs}ms rows=${result.list.length}`));
+    if (container.__sgsSynAutoSend) {
+      container.__sgsSynAutoSend = false;
+      const first = container.querySelector('.sgs-syn-phrase');
+      if (first) first.click();
+    }
+  }
+
+  function pumpSearchQueue() {
+    if (searchRuntime.active || searchRuntime.timer || !searchRuntime.queue.size) return;
+    searchRuntime.timer = 1;
+    const check = () => {
+      if (searchRuntime.active || !searchRuntime.queue.size) {
+        searchRuntime.timer = 0;
+        return;
+      }
+      if (Date.now() - searchRuntime.lastStart >= SEARCH_INTERVAL) {
+        searchRuntime.timer = 0;
+        drainSearchQueue();
+        return;
+      }
+      yieldToMain().then(check);
+    };
+    yieldToMain().then(check);
+  }
+
+  function drainSearchQueue() {
+    if (searchRuntime.active || !searchRuntime.queue.size) return;
+    const next = searchRuntime.queue.entries().next();
+    if (next.done) return;
+    const [container, job] = next.value;
+    searchRuntime.queue.delete(container);
+    searchRuntime.lastStart = Date.now();
+    searchRuntime.active = job;
+    const timeout = setTimeout(() => job.token.cancel(), SEARCH_TIMEOUT + 200);
+    searchSoundAsync(job).then(result => {
+      clearTimeout(timeout);
+      searchRuntime.active = null;
+      if (result && !job.token.cancelled && container.isConnected && container.__sgsSynQuery === job.query) {
+        paintSoundResults(container, job.query, job.limit, result);
+      }
+      pumpSearchQueue();
+    }).catch(() => {
+      clearTimeout(timeout);
+      searchRuntime.active = null;
+      pumpSearchQueue();
+    });
+  }
+
+  function cancelSoundSearch(container) {
+    if (!container) return;
+    const queued = searchRuntime.queue.get(container);
+    if (queued) {
+      queued.token.cancel();
+      searchRuntime.queue.delete(container);
+    }
+    if (searchRuntime.active && searchRuntime.active.container === container) {
+      searchRuntime.active.token.cancel();
+    }
+  }
+
+  function requestSoundSearch(container, query, limit, options) {
+    if (!container) return;
+    const raw = String(query || '').trim().toLowerCase();
+    const cached = raw ? sound.searchCache.get(raw) : { rows: sound.rows, total: sound.rows.length };
+    cancelSoundSearch(container);
+    container.__sgsSynQuery = query;
+    container.__sgsSynLimit = limit;
+    container.__sgsSynAutoSend = !!(options && options.autoSend);
+    if (cached) {
+      paintSoundResults(container, query, limit, { list: cached.rows.slice(0, limit), total: cached.total });
+      return;
+    }
+    const job = {
+      container,
+      query,
+      limit,
+      token: makeSearchToken(),
+      remaining: sound.rows.length,
+    };
+    searchRuntime.queue.set(container, job);
+    if (searchRuntime.active && searchRuntime.active.container !== container && searchRuntime.active.remaining > SEARCH_CHUNK * 2) {
+      const active = searchRuntime.active;
+      active.token.cancel();
+      if (!searchRuntime.queue.has(active.container)) {
+        searchRuntime.queue.set(active.container, {
+          container: active.container,
+          query: active.query,
+          limit: active.limit,
+          token: makeSearchToken(),
+          remaining: sound.rows.length,
+        });
+      }
+    }
+    pumpSearchQueue();
+  }
+
+  function renderSoundResults(container, query, limit, options) {
+    if (!container) return;
+    container.__sgsSynQuery = query;
+    container.__sgsSynLimit = limit;
+    if (!sound.loaded && !sound.loading) {
+      ensureSoundIndex().then(() => renderSoundResults(container, query, limit, options));
+      container.innerHTML = '<div class="sgs-syn-empty">正在读取锦囊袋台词目录…</div>';
+      return;
+    }
+    if (sound.loading) {
+      container.innerHTML = '<div class="sgs-syn-empty">正在读取锦囊袋台词目录…</div>';
+      return;
+    }
+    if (!sound.rows.length) {
+      container.innerHTML = `<div class="sgs-syn-empty">${escapeHtml(sound.error || '暂时没有可用的台词，请先进入牌局。')}</div>`;
+      return;
+    }
+    requestSoundSearch(container, query, limit, options);
   }
 
   function bindSoundResults(container, isPanel) {
@@ -2236,7 +2479,8 @@
   }
 
   function syncShotUi() {
-      for (const button of document.querySelectorAll('[data-sgs-syn-shotkey]')) {
+    loadShotAssets();
+    for (const button of document.querySelectorAll('[data-sgs-syn-shotkey]')) {
       button.textContent = uiState.capturingShotKey ? '按下按键…' : (settings.shotKey || '未设置');
       button.classList.toggle('is-capturing', uiState.capturingShotKey);
     }
@@ -2686,12 +2930,16 @@
     bindSoundSearchGuard(input, results, 'modal');
     input.addEventListener('input', () => {
       sound.query = input.value;
+      if (results.__sgsSynQuery !== input.value) cancelSoundSearch(results);
       scheduleSoundSearch(input, results, 'modal');
     });
     input.addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
-      if (results.__sgsSynQuery !== input.value) runSoundSearch(input, results, 'modal');
+      if (results.__sgsSynRendered !== input.value || results.__sgsSynRenderedLimit !== getResultLimit('modal')) {
+        runSoundSearch(input, results, 'modal', { autoSend: true });
+        return;
+      }
       const first = results.querySelector('.sgs-syn-phrase');
       if (first) first.click();
     });
@@ -2747,6 +2995,11 @@
         <button type="button" data-sgs-syn-mode="integrated" class="${integrated ? 'is-active' : ''}">并入锦囊袋</button>
         <button type="button" data-sgs-syn-mode="standalone" class="${integrated ? '' : 'is-active'}">独立面板</button>
       </div>
+      <div class="sgs-syn-hotkey-row">
+        <span>展开 / 关闭快捷键</span>
+        <button type="button" class="sgs-syn-hotkey-btn" data-sgs-syn-hotkey="1">${escapeHtml(settings.hotkey || '未设置')}</button>
+        <button type="button" class="sgs-syn-hotkey-clear" data-sgs-syn-hotkey-clear="1">清除</button>
+      </div>
       <div class="sgs-syn-sec"><span>界面增强</span></div>
       ${toggleHtml('showcaseSearch', '设置展示搜索', '在「设置展示」窗口标题栏加搜索框，按武将名、皮肤名或拼音过滤。', settings.showcaseSearch)}
       ${toggleHtml('redDotCleaner', '立即去红点与新标', '更快隐藏红点与「新」角标；皮肤、武将界面的「新」会保留。', settings.redDotCleaner)}
@@ -2755,6 +3008,36 @@
       ${toggleHtml('blockOpponentChat', '屏蔽对手发言', '牌局中隐藏其他玩家发送的普通聊天、快捷短语与表情。', settings.blockOpponentChat)}
       ${toggleHtml('blockOtherSkinEffects', '屏蔽其他人皮肤特效', '其他座位触发皮肤技能特效时，本机不再播放。', settings.blockOtherSkinEffects)}
       ${toggleHtml('blockOtherVoice', '屏蔽其他人武将台词', '不再听到其他玩家的技能语音、死亡语音与武将台词快捷短语。', settings.blockOtherVoice)}
+      <div class="sgs-syn-sec"><span>快捷键截图</span></div>
+      <div class="sgs-syn-hotkey-row">
+        <span>截图快捷键</span>
+        <button type="button" class="sgs-syn-hotkey-btn" data-sgs-syn-shotkey="1">${escapeHtml(settings.shotKey || '未设置')}</button>
+        <button type="button" class="sgs-syn-hotkey-clear" data-sgs-syn-shotkey-clear="1">清除</button>
+      </div>
+      <div class="sgs-syn-hint">支持单个按键（如 F8、P），按下时拦截该键的其他操作；输入框内不受影响。</div>
+      <div class="sgs-syn-hotkey-row sgs-syn-sound-row">
+        <span>截图音效</span>
+        <button type="button" class="sgs-syn-preset-toggle" data-sgs-syn-shot-sound-drawer="1" aria-expanded="false" aria-controls="sgs-syn-sound-drawer">
+          <span data-sgs-syn-shot-sound-label>保存音</span><i class="sgs-syn-caret" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="sgs-syn-drawer" id="sgs-syn-sound-drawer" data-sgs-syn-shot-sound-drawer-panel hidden>
+        <div class="sgs-syn-preset" role="group" aria-label="截图音效预设">
+          <button type="button" class="sgs-syn-preset-btn" data-sgs-syn-shot-sound-preset="none">无</button>
+          <button type="button" class="sgs-syn-preset-btn" data-sgs-syn-shot-sound-preset="save">保存音</button>
+          <button type="button" class="sgs-syn-preset-btn" data-sgs-syn-shot-sound-preset="alert">提示音</button>
+          <button type="button" class="sgs-syn-preset-btn" data-sgs-syn-shot-sound-preset="shot">截图音</button>
+          <button type="button" class="sgs-syn-preset-btn" data-sgs-syn-shot-sound-preset="shutter">快门音</button>
+          <button type="button" class="sgs-syn-preset-btn" data-sgs-syn-shot-sound-preset="custom">自定义…</button>
+        </div>
+        <button type="button" class="sgs-syn-hotkey-clear" data-sgs-syn-shot-sound-clear="1">恢复默认</button>
+      </div>
+      <div class="sgs-syn-hotkey-row">
+        <span>保存位置</span>
+        <button type="button" class="sgs-syn-hotkey-btn" data-sgs-syn-shot-dir="1">选择文件夹</button>
+        <button type="button" class="sgs-syn-hotkey-clear" data-sgs-syn-shot-dir-reset="1">默认</button>
+      </div>
+      <div class="sgs-syn-shot-info" data-sgs-syn-shot-dir-name></div>
     `;
   }
 
@@ -2777,7 +3060,7 @@
         <input class="sgs-syn-input" id="sgs-syn-${prefix}-input" type="text" spellcheck="false" autocomplete="off" placeholder="搜索台词 / 武将名，例如：仁德 刘备">
         <button type="button" class="sgs-syn-btn" id="sgs-syn-${prefix}-open">打开</button>
       </div>
-      <div class="sgs-syn-hint">点台词行发送，点右侧 ▶ 试听；在大厅里点行就是试听。</div>
+      <div class="sgs-syn-hint">点台词行发送，点右侧 ▶ 试听；在大厅里点行就是试听。搜索已启用取消令牌 + 漏桶调度（每 420ms 只扫一次）。</div>
       <div class="sgs-syn-channel" data-sgs-syn-channel>发送通道：等待进入牌局</div>
       ${limitRowHtml('panel')}
       <div class="sgs-syn-results" id="sgs-syn-${prefix}-results"></div>
@@ -2930,33 +3213,44 @@
   function soundSearchState(input) {
     let state = soundSearchJobs.get(input);
     if (!state) {
-      state = { timer: 0, lastAt: 0, composing: false };
+      state = { seq: 0, lastAt: 0, composing: false };
       soundSearchJobs.set(input, state);
     }
     return state;
   }
 
-  function runSoundSearch(input, results, kind) {
+  function runSoundSearch(input, results, kind, options) {
     const state = soundSearchState(input);
     state.lastAt = Date.now();
-    if (results.__sgsSynQuery === input.value) return;
+    const limit = getResultLimit(kind);
+    if (!(options && options.autoSend) && results.__sgsSynRendered === input.value && results.__sgsSynRenderedLimit === limit) return;
     if (!sound.loaded) ensureSoundIndex();
-    renderSoundResults(results, input.value, getResultLimit(kind));
+    renderSoundResults(results, input.value, limit, options);
   }
 
   function scheduleSoundSearch(input, results, kind, immediate) {
     const state = soundSearchState(input);
     if (state.composing) return;
-    clearTimeout(state.timer);
-    const wait = immediate ? 0 : Math.max(SEARCH_DEBOUNCE, state.lastAt + SEARCH_COOLDOWN - Date.now());
-    state.timer = setTimeout(() => runSoundSearch(input, results, kind), wait);
+    const seq = state.seq + 1;
+    state.seq = seq;
+    const startedAt = Date.now();
+    const check = () => {
+      if (state.seq !== seq) return;
+      if (!immediate && Date.now() - startedAt < SEARCH_DEBOUNCE) {
+        yieldToMain().then(check);
+        return;
+      }
+      runSoundSearch(input, results, kind);
+    };
+    yieldToMain().then(check);
   }
 
   function bindSoundSearchGuard(input, results, kind) {
     const state = soundSearchState(input);
     input.addEventListener('compositionstart', () => {
       state.composing = true;
-      clearTimeout(state.timer);
+      state.seq += 1;
+      cancelSoundSearch(results);
     });
     input.addEventListener('compositionend', () => {
       state.composing = false;
@@ -2978,11 +3272,17 @@
       input.addEventListener(type, stop);
     }
     bindSoundSearchGuard(input, results, 'panel');
-    input.addEventListener('input', () => scheduleSoundSearch(input, results, 'panel'));
+    input.addEventListener('input', () => {
+      if (results.__sgsSynQuery !== input.value) cancelSoundSearch(results);
+      scheduleSoundSearch(input, results, 'panel');
+    });
     input.addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
-      if (results.__sgsSynQuery !== input.value) runSoundSearch(input, results, 'panel');
+      if (results.__sgsSynRendered !== input.value || results.__sgsSynRenderedLimit !== getResultLimit('panel')) {
+        runSoundSearch(input, results, 'panel', { autoSend: true });
+        return;
+      }
       const first = results.querySelector('.sgs-syn-phrase');
       if (first) first.click();
     });
@@ -3070,6 +3370,7 @@
             <h3><span class="jnd-h-ic"><svg viewBox="1.1 1.1 21.8 21.8"><path d="M12 3.5c.9 4.6 2.9 6.6 7.5 7.5-4.6.9-6.6 2.9-7.5 7.5-.9-4.6-2.9-6.6-7.5-7.5 4.6-.9 6.6-2.9 7.5-7.5z"></path><path d="M18.5 16.5v4M16.5 18.5h4"></path></svg></span><span>综合插件</span></h3>
             <span class="sgs-syn-by">by ${AUTHOR} · v${VERSION}</span>
           </div>
+          ${soundBlockHtml('panel')}
           ${controlsHtml()}
           <div class="sgs-syn-hint" id="sgs-syn-panel-status" style="margin-top:10px"></div>
         </div>
@@ -3279,6 +3580,7 @@
         <button type="button" class="sgs-syn-standalone-close" data-sgs-syn-standalone-close="1" aria-label="关闭">×</button>
       </div>
       <div class="sgs-syn-standalone-body">
+        ${soundBlockHtml('standalone')}
         ${controlsHtml()}
         <div class="sgs-syn-hint" id="sgs-syn-standalone-status" style="margin-top:10px"></div>
       </div>
@@ -3345,6 +3647,7 @@
           <button type="button" class="sgs-syn-modal-close" data-sgs-syn-float-close="1" aria-label="关闭">×</button>
         </div>
         <div class="sgs-syn-modal-body" style="overflow:auto">
+          ${soundBlockHtml('float')}
           ${controlsHtml()}
           <div class="sgs-syn-hint" id="sgs-syn-float-status" style="margin-top:10px"></div>
         </div>
@@ -3632,19 +3935,50 @@
     }, 120);
   })();
 
+  function watchLongTasks() {
+    if (typeof PerformanceObserver !== 'function') return;
+    try {
+      const observer = new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) {
+          if (entry.duration >= 200) {
+            const attr = entry.attribution && entry.attribution[0];
+            const detail = attr ? ` ${attr.containerType || ''}/${attr.containerName || ''}` : '';
+            safe(() => console.info(`[SGS-SYN] 长任务 ${Math.round(entry.duration)}ms${detail}`));
+          }
+        }
+      });
+      observer.observe({ type: 'longtask' });
+    } catch (_) {}
+  }
+
+  function timeTick(name, fn) {
+    const start = performance.now();
+    try {
+      fn();
+    } finally {
+      const ms = performance.now() - start;
+      if (ms > 60) safe(() => console.info(`[SGS-SYN] 轮询 ${name} ${Math.round(ms)}ms`));
+    }
+  }
+
   installGlobalCss();
   loadShotAssets();
+  watchLongTasks();
+  window.addEventListener('keydown', handleHotkeyKeydown, true);
+  window.addEventListener('keyup', handleShotKeyup, true);
+  window.addEventListener('keypress', handleShotKeyup, true);
   setInterval(() => {
     installGlobalCss();
     if (!document.body) return;
-    showcaseTick();
+    timeTick('showcaseTick', showcaseTick);
   }, 250);
   setInterval(panelTick, 500);
-  setInterval(dotTick, 300);
-  setInterval(redDotTick, 400);
-  setInterval(runtimeTick, 900);
+  setInterval(() => timeTick('dotTick', dotTick), 300);
+  setInterval(() => timeTick('redDotTick', redDotTick), 400);
+  setInterval(() => timeTick('runtimeTick', runtimeTick), 900);
   setInterval(() => {
     if (settings.blockOtherVoice && inGame()) applyVoicePolicy(false);
   }, 5000);
   setTimeout(() => ensureFallbackBall(), 6500);
+  setTimeout(() => { if (!sound.loaded && !sound.loading && !inGame()) ensureSoundIndex(); }, 6000);
 })();

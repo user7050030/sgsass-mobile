@@ -1,31 +1,31 @@
-// 三国杀手机助手 v2.9.6 Beta —— 控制面板（七页）
-// 载入并适配原版「三国杀打小抄一将成名」脚本，不修改其核心逻辑。
+
+
 (() => {
   'use strict';
 
-  const VERSION = '2.9.6 Beta';
+  const VERSION = '3.0.0 Beta';
   if (window.__JND_MOBILE__ === VERSION) return;
   window.__JND_MOBILE__ = VERSION;
 
   const bridge = window.SgsMobileBridge || null;
   const log = (...a) => { try { console.log('[JND]', ...a); } catch (_) {} };
 
-  /* ---------------- 状态 ---------------- */
+   
   const DEF = {
-    dxcOpen: true,       // 小抄面板是否展开
-    dxcRatio: 0.44,      // 小抄占屏宽比例（0 = 原始尺寸不缩放）
-    dxcSide: 'free',     // 自由（跟原版自己拖的位置）/ 贴左 / 贴右
-    dxcEdge: 'top',      // 贴顶还是贴底（手机竖屏时贴底避开状态栏）
-    bigTouch: true,      // 固定开启：收起后的标题栏按触屏高度加厚（已去掉开关）
-    chip: false,         // 顶部常驻条已移除，字段留作兼容旧配置
-    daiOpen: true,       // 锦囊袋入口是否显示（关 = 藏起圆点与面板，功能照跑）
-    viewW: 0,            // 屏幕宽度（px）：0 = 跟随设备
-    zoom: 100,           // 浏览器缩放（%）
-    redDot: false,       // （已迁移到综合插件，留键兼容旧配置）
+    dxcOpen: true,       
+    dxcRatio: 0.44,      
+    dxcSide: 'free',     
+    dxcEdge: 'top',      
+    bigTouch: true,      
+    chip: false,         
+    daiOpen: true,       
+    viewW: 0,            
+    zoom: 100,           
+    redDot: false,       
     blockChat: false,
     blockVoice: false,
     blockFx: false,
-    dxcX: -1,          // 收起后小砖的左上角（CSS px），-1 = 还没拖过
+    dxcX: -1,          
     dxcY: -1,
     ballX: -1, ballY: -1
   };
@@ -34,8 +34,8 @@
     const raw = localStorage.getItem('jnd_mobile_cfg');
     if (raw) S = Object.assign(S, JSON.parse(raw));
   } catch (_) {}
-  /* 锦囊袋改成「默认展开」：老配置里的 daiOpen 是旧版从面板收起态同步下来的，
-     升级后要按新默认值重置一次，之后仍以用户自己开的开关为准。 */
+  
+ 
   try {
     if (localStorage.getItem('jnd_cfg_v') !== '296') {
       S.daiOpen = true;
@@ -49,7 +49,7 @@
   const VW = () => (vv() ? vv().width : window.innerWidth);
   const VH = () => (vv() ? vv().height : window.innerHeight);
 
-  /* ---------------- 图标 ---------------- */
+   
   const IC = {
     pouch: '<svg viewBox="0 0 24 24" fill="none"><path d="M7.6 4.2h8.8l-1 3.1c2.2 1.5 3.6 3.9 3.6 6.5 0 4.2-3.1 7-7 7s-7-2.8-7-7c0-2.6 1.4-5 3.6-6.5l-1-3.1Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 4.2h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M12 12.4v4M10 14.4h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
     show: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 9h18"/></svg>',
@@ -76,8 +76,8 @@
     kb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.8" y="6.4" width="18.4" height="11.2" rx="2"/><path d="M6.2 10h.01M9.2 10h.01M12.2 10h.01M15.2 10h.01M18.2 10h.01M8 13.6h8" stroke-linecap="round"/></svg>'
   };
 
-  /* 牌局、妙计两页已下线：锦囊袋自带「牌局记录」与「妙计合集（武将技能提示 / 推荐用牌）」，
-     两边同名的页签放在一起只会让人以为有两套设置。这里只保留手机端独有的能力。 */
+  
+ 
   const TAB = [
     { k: 'show', n: '显示', ic: IC.show },
     { k: 'ctl', n: '控制', ic: IC.ctl },
@@ -86,7 +86,7 @@
     { k: 'ver', n: '版本', ic: IC.ver }
   ];
 
-  /* ---------------- 样式 ---------------- */
+   
   const CSS = `
 @font-face{font-family:"DYZ";src:url("https://jinnang.local/__jnd/font") format("woff2");
   font-display:swap;font-weight:400}
@@ -371,7 +371,7 @@
 #jnd-chip b{color:#f3c98d;font-weight:600}
 
 /* ===== 通用确认框：版本更新用，盖在面板之上 ===== */
-#jnd-dlg{position:absolute;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
+#jnd-dlg{position:absolute;inset:0;z-index:50;display:none;align-items:center;justify-content:center;pointer-events:auto;
   background:rgba(6,4,2,.62)}
 #jnd-dlg.on{display:flex}
 #jnd-dlg .box{width:min(84vw,420px);max-height:82%;overflow:auto;padding:20px 20px 14px;border-radius:10px;
@@ -391,9 +391,231 @@
 #jnd-dlg .btn.main{color:#2a1c0a;background:linear-gradient(180deg,#e8c88a,#c39c56);
   box-shadow:0 0 0 1px rgba(255,236,190,.6) inset,0 3px 10px rgba(0,0,0,.4);font-weight:600}
 #jnd-dlg .btn:active{transform:translateY(1px)}
+
+/* ===== 主题跟随首页：新拟物（白/黑） ===== */
+#jnd-root.neu{color:#455560}
+#jnd-root.neu #jnd-mask{background:rgba(60,75,90,.32)}
+#jnd-root.neu #jnd-sheet{background:#e3e8f0;
+  box-shadow:0 0 0 1px #fff inset,0 0 0 3px #d5dce5 inset,0 22px 60px rgba(60,75,90,.26)}
+#jnd-root.neu #jnd-head{background:linear-gradient(180deg,#eef2f7,#e3e8f0);border-bottom:1px solid #d3dae4}
+#jnd-root.neu #jnd-head::after{background:linear-gradient(90deg,transparent,#c3ccd9,transparent)}
+#jnd-root.neu #jnd-head .lg{background:#e3e8f0;color:#455560;
+  box-shadow:4px 4px 10px #c3ccd9,-4px -4px 10px #fff}
+#jnd-root.neu #jnd-head .tt{color:#3c4856;text-shadow:none}
+#jnd-root.neu #jnd-head .tt .kk,#jnd-root.neu #jnd-head .vv{color:#7d8998}
+#jnd-root.neu #jnd-head .x{color:#455560;box-shadow:4px 4px 10px #c3ccd9,-4px -4px 10px #fff}
+#jnd-root.neu #jnd-head .x:active{background:#dfe5ee;color:#3c4856}
+#jnd-root.neu #jnd-nav{background:#e3e8f0;border-bottom:1px solid #d3dae4}
+#jnd-root.neu .jnd-tab{color:#7d8998}
+#jnd-root.neu .jnd-tab.on{color:#3c4856;background:linear-gradient(180deg,#eef2f7,#e3e8f0)}
+#jnd-root.neu .jnd-tab.on::before{background:linear-gradient(90deg,transparent,#455560,transparent);box-shadow:none}
+#jnd-root.neu .jnd-tab:active{background:#dfe5ee;color:#3c4856}
+#jnd-root.neu #jnd-main::-webkit-scrollbar-thumb{background:#c3ccd9}
+#jnd-root.neu .jnd-h b{color:#3c4856}
+#jnd-root.neu .jnd-h s{background:linear-gradient(90deg,#c3ccd9,transparent)}
+#jnd-root.neu .jnd-row{background:#e3e8f0;box-shadow:6px 6px 14px #c3ccd9,-6px -6px 14px #fff}
+#jnd-root.neu .jnd-row:active{background:#e3e8f0;box-shadow:inset 3px 3px 8px #c3ccd9}
+#jnd-root.neu .jnd-row .ic{background:#e3e8f0;color:#455560;
+  box-shadow:inset 2px 2px 5px #c3ccd9}
+#jnd-root.neu .jnd-row .tx b{color:#3c4856}
+#jnd-root.neu .jnd-row .tx i{color:#6d7889}
+#jnd-root.neu .jnd-sw{background:#cfd6e0;box-shadow:inset 2px 2px 5px #b9c2d0,inset -2px -2px 5px #fff}
+#jnd-root.neu .jnd-sw::after{background:#fff;box-shadow:0 1px 3px rgba(60,75,90,.28)}
+#jnd-root.neu .jnd-sw.on{background:#455560;box-shadow:inset 2px 2px 5px #35414d,inset -2px -2px 5px #5b6b7e}
+#jnd-root.neu .jnd-sw.on::after{background:#f2f5f9}
+#jnd-root.neu .jnd-seg{background:#dfe5ee;box-shadow:inset 2px 2px 5px #c3ccd9,inset -2px -2px 5px #fff}
+#jnd-root.neu .jnd-seg b{color:#6d7889}
+#jnd-root.neu .jnd-seg b.on{background:#455560;color:#fff}
+#jnd-root.neu .jnd-note{color:#6d7889}
+#jnd-root.neu .jnd-btn{background:#e3e8f0;color:#455560;box-shadow:4px 4px 10px #c3ccd9,-4px -4px 10px #fff}
+#jnd-root.neu .jnd-btn:active{box-shadow:inset 3px 3px 7px #c3ccd9,inset -3px -3px 7px #fff}
+#jnd-root.neu #jnd-dlg .box{background:#e3e8f0;box-shadow:0 0 0 1px #fff inset,0 0 0 3px #d5dce5 inset,0 18px 48px rgba(60,75,90,.28)}
+#jnd-root.neu #jnd-dlg .ttl{color:#3c4856}
+#jnd-root.neu #jnd-dlg .sub{color:#6d7889}
+#jnd-root.neu #jnd-dlg .item{background:#e3e8f0;box-shadow:inset 2px 2px 6px #c3ccd9,inset -2px -2px 6px #fff}
+#jnd-root.neu #jnd-dlg .btn{background:#e3e8f0;color:#455560;box-shadow:4px 4px 10px #c3ccd9,-4px -4px 10px #fff}
+#jnd-root.neu #jnd-dlg .btn.main{background:#455560;color:#fff}
+#jnd-root.neu .jnd-acts>div{background:#e3e8f0;color:#455560;box-shadow:6px 6px 14px #c3ccd9,-6px -6px 14px #fff}
+#jnd-root.neu .jnd-acts>div:active{box-shadow:inset 3px 3px 8px #c3ccd9}
+#jnd-root.neu .jnd-acts>div.pri{background:#455560;color:#fff;box-shadow:6px 6px 14px #c3ccd9,-6px -6px 14px #fff}
+#jnd-root.neu .jnd-block{background:#e3e8f0;box-shadow:6px 6px 14px #c3ccd9,-6px -6px 14px #fff}
+#jnd-root.neu .jnd-block .t .ic{background:#e3e8f0;color:#455560;box-shadow:inset 2px 2px 5px #c3ccd9}
+#jnd-root.neu .jnd-block .t b{color:#3c4856}
+#jnd-root.neu .jnd-block .t i{color:#6d7889}
+#jnd-root.neu .jnd-cur{color:#3c4856}
+#jnd-root.neu .jnd-step u,#jnd-root.neu .jnd-numwrap u{background:#e3e8f0;color:#455560;
+  box-shadow:4px 4px 10px #c3ccd9,-4px -4px 10px #fff}
+#jnd-root.neu .jnd-step u:active,#jnd-root.neu .jnd-numwrap u:active{box-shadow:inset 3px 3px 7px #c3ccd9}
+#jnd-root.neu .jnd-step em{color:#3c4856}
+#jnd-root.neu .jnd-num{background:#e3e8f0;color:#3c4856;box-shadow:inset 3px 3px 7px #c3ccd9}
+#jnd-root.neu .jnd-numtip{color:#6d7889}
+#jnd-root.neu .jnd-prev{background:#e3e8f0;box-shadow:6px 6px 14px #c3ccd9,-6px -6px 14px #fff}
+#jnd-root.neu .jnd-prev .card{background:#e3e8f0;box-shadow:inset 3px 3px 7px #c3ccd9}
+#jnd-root.neu .jnd-prev .info .l{color:#455560}
+#jnd-root.neu .jnd-prev .info .l u{color:#3c4856}
+#jnd-root.neu .jnd-seat{background:#e3e8f0;box-shadow:6px 6px 14px #c3ccd9,-6px -6px 14px #fff}
+#jnd-root.neu .jnd-seat b{color:#6d7889}
+#jnd-root.neu .jnd-seat em{color:#3c4856}
+#jnd-root.neu .jnd-ev{background:#e3e8f0;box-shadow:inset 2px 2px 6px #c3ccd9;color:#455560}
+#jnd-root.neu .jnd-ev time{color:#7d8998}
+#jnd-root.neu .jnd-ev.hi span{color:#3c4856}
+#jnd-root.neu .jnd-empty,#jnd-root.neu .jnd-kao{color:#7d8998}
+#jnd-root.neu .jnd-note{background:#e3e8f0;box-shadow:inset 2px 2px 6px #c3ccd9;color:#6d7889}
+#jnd-root.neu .jnd-note em{color:#3c4856}
+#jnd-root.neu .jnd-srcops b.pri{background:#455560;color:#fff}
+#jnd-root.neu .jnd-seg b{color:#6d7889}
+#jnd-root.neu.dark{color:#dfe6ef}
+#jnd-root.neu.dark #jnd-mask{background:rgba(0,0,0,.5)}
+#jnd-root.neu.dark #jnd-sheet{background:#1e242d;
+  box-shadow:0 0 0 1px #2a333f inset,0 0 0 3px #141920 inset,0 22px 60px rgba(0,0,0,.55)}
+#jnd-root.neu.dark #jnd-head{background:linear-gradient(180deg,#232b35,#1e242d);border-bottom:1px solid #141920}
+#jnd-root.neu.dark #jnd-head::after{background:linear-gradient(90deg,transparent,#2a333f,transparent)}
+#jnd-root.neu.dark #jnd-head .lg{background:#1e242d;color:#dfe6ef;
+  box-shadow:4px 4px 10px #141920,-4px -4px 10px #2a333f}
+#jnd-root.neu.dark #jnd-head .tt{color:#e7edf6;text-shadow:none}
+#jnd-root.neu.dark #jnd-head .tt .kk,#jnd-root.neu.dark #jnd-head .vv{color:#93a0b0}
+#jnd-root.neu.dark #jnd-head .x{color:#dfe6ef;box-shadow:4px 4px 10px #141920,-4px -4px 10px #2a333f}
+#jnd-root.neu.dark #jnd-nav{background:#1e242d;border-bottom:1px solid #141920}
+#jnd-root.neu.dark .jnd-tab{color:#93a0b0}
+#jnd-root.neu.dark .jnd-tab.on{color:#e7edf6;background:linear-gradient(180deg,#232b35,#1e242d)}
+#jnd-root.neu.dark .jnd-tab.on::before{background:linear-gradient(90deg,transparent,#5b6b7e,transparent);box-shadow:none}
+#jnd-root.neu.dark .jnd-row{background:#1e242d;box-shadow:6px 6px 14px #141920,-6px -6px 14px #2a333f}
+#jnd-root.neu.dark .jnd-row .ic{background:#1e242d;color:#dfe6ef;box-shadow:inset 2px 2px 5px #141920,inset -2px -2px 5px #2a333f}
+#jnd-root.neu.dark .jnd-row .tx b{color:#e7edf6}
+#jnd-root.neu.dark .jnd-row .tx i,#jnd-root.neu.dark .jnd-note{color:#93a0b0}
+#jnd-root.neu.dark .jnd-sw{background:#141920;box-shadow:inset 2px 2px 5px #0d1116,inset -2px -2px 5px #2a333f}
+#jnd-root.neu.dark .jnd-sw.on{background:#5b6b7e}
+#jnd-root.neu.dark .jnd-seg{background:#171d25;box-shadow:inset 2px 2px 5px #0d1116,inset -2px -2px 5px #2a333f}
+#jnd-root.neu.dark .jnd-seg b.on{background:#5b6b7e;color:#fff}
+#jnd-root.neu.dark #jnd-dlg .box{background:#1e242d;box-shadow:0 0 0 1px #2a333f inset,0 18px 48px rgba(0,0,0,.55)}
+#jnd-root.neu.dark .jnd-acts>div{background:#1e242d;color:#dfe6ef;box-shadow:6px 6px 14px #141920,-6px -6px 14px #2a333f}
+#jnd-root.neu.dark .jnd-acts>div.pri{background:#5b6b7e;color:#fff}
+#jnd-root.neu.dark .jnd-block{background:#1e242d;box-shadow:6px 6px 14px #141920,-6px -6px 14px #2a333f}
+#jnd-root.neu.dark .jnd-block .t .ic{background:#1e242d;color:#dfe6ef;box-shadow:inset 2px 2px 5px #141920}
+#jnd-root.neu.dark .jnd-block .t b{color:#e7edf6}
+#jnd-root.neu.dark .jnd-block .t i,#jnd-root.neu.dark .jnd-numtip{color:#93a0b0}
+#jnd-root.neu.dark .jnd-cur,#jnd-root.neu.dark .jnd-step em{color:#e7edf6}
+#jnd-root.neu.dark .jnd-step u,#jnd-root.neu.dark .jnd-numwrap u{background:#1e242d;color:#dfe6ef;
+  box-shadow:4px 4px 10px #141920,-4px -4px 10px #2a333f}
+#jnd-root.neu.dark .jnd-num{background:#1e242d;color:#e7edf6;box-shadow:inset 3px 3px 7px #141920}
+#jnd-root.neu.dark .jnd-prev,#jnd-root.neu.dark .jnd-seat{background:#1e242d;box-shadow:6px 6px 14px #141920,-6px -6px 14px #2a333f}
+#jnd-root.neu.dark .jnd-prev .info .l,#jnd-root.neu.dark .jnd-seat em{color:#e7edf6}
+#jnd-root.neu.dark .jnd-seat b{color:#93a0b0}
+#jnd-root.neu.dark .jnd-ev{background:#1e242d;box-shadow:inset 2px 2px 6px #141920;color:#dfe6ef}
+#jnd-root.neu.dark .jnd-note{background:#1e242d;box-shadow:inset 2px 2px 6px #141920;color:#93a0b0}
+#jnd-root.neu.dark .jnd-srcops b.pri{background:#5b6b7e;color:#fff}
+/* 预览卡/提示条强制跟随主题（这几块原样式颜色写死，普通覆盖容易漏） */
+#jnd-root.neu .jnd-prev{background:#e3e8f0 !important;box-shadow:6px 6px 14px #c3ccd9,-6px -6px 14px #fff !important}
+#jnd-root.neu .jnd-prev .card{background:#eef2f7 !important;box-shadow:inset 3px 3px 7px #c3ccd9 !important}
+#jnd-root.neu .jnd-prev .info .l{color:#455560 !important}
+#jnd-root.neu .jnd-prev .info .l u{color:#3c4856 !important}
+#jnd-root.neu .jnd-prev .card .lb{color:#6d7889 !important}
+#jnd-root.neu .jnd-prev .card em{color:#3c4856 !important}
+#jnd-root.neu .jnd-note{background:#e3e8f0 !important;color:#455560 !important;box-shadow:inset 2px 2px 6px #c3ccd9 !important}
+#jnd-root.neu .jnd-note em{color:#3c4856 !important}
+#jnd-root.neu.dark .jnd-prev{background:#1e242d !important;box-shadow:6px 6px 14px #141920,-6px -6px 14px #2a333f !important}
+#jnd-root.neu.dark .jnd-prev .card{background:#232b35 !important;box-shadow:inset 3px 3px 7px #141920 !important}
+#jnd-root.neu.dark .jnd-prev .info .l{color:#dfe6ef !important}
+#jnd-root.neu.dark .jnd-prev .info .l u{color:#e7edf6 !important}
+#jnd-root.neu.dark .jnd-note{background:#1e242d !important;color:#93a0b0 !important;box-shadow:inset 2px 2px 6px #141920 !important}
+/* 深色主题：把所有残留的暖色文字统一压成浅灰/白 */
+#jnd-root.neu.dark .jnd-h b,#jnd-root.neu.dark .jnd-block .t b,#jnd-root.neu.dark .jnd-prev .info .l,
+#jnd-root.neu.dark .jnd-cur,#jnd-root.neu.dark .jnd-seat em,#jnd-root.neu.dark .jnd-num,
+#jnd-root.neu.dark .jnd-btn,#jnd-root.neu.dark .jnd-acts>div,#jnd-root.neu.dark .jnd-seg b.on{color:#e7edf6 !important}
+#jnd-root.neu.dark .jnd-h s{background:linear-gradient(90deg,#2a333f,transparent) !important}
+#jnd-root.neu.dark .jnd-line>b,#jnd-root.neu.dark .jnd-block .t i,#jnd-root.neu.dark .jnd-numtip,
+#jnd-root.neu.dark .jnd-seg b,#jnd-root.neu.dark .jnd-seat b,#jnd-root.neu.dark .jnd-ev time,
+#jnd-root.neu.dark .jnd-empty,#jnd-root.neu.dark .jnd-note,#jnd-root.neu.dark .jnd-note em{color:#93a0b0 !important}
+#jnd-root.neu.dark .jnd-prev .info .l u{color:#e7edf6 !important}
+#jnd-root.neu.dark .jnd-seg{background:#171d25 !important;box-shadow:inset 2px 2px 5px #0d1116,inset -2px -2px 5px #2a333f !important}
+#jnd-root.neu.dark .jnd-seg b.on{background:#2a333f !important}
+/* 浅色主题同样兜底 */
+#jnd-root.neu .jnd-h b,#jnd-root.neu .jnd-block .t b,#jnd-root.neu .jnd-prev .info .l,
+#jnd-root.neu .jnd-cur,#jnd-root.neu .jnd-seat em,#jnd-root.neu .jnd-num,
+#jnd-root.neu .jnd-btn,#jnd-root.neu .jnd-acts>div,#jnd-root.neu .jnd-seg b.on{color:#3c4856 !important}
+#jnd-root.neu .jnd-h s{background:linear-gradient(90deg,#c3ccd9,transparent) !important}
+#jnd-root.neu .jnd-line>b,#jnd-root.neu .jnd-block .t i,#jnd-root.neu .jnd-numtip,
+#jnd-root.neu .jnd-seg b,#jnd-root.neu .jnd-seat b,#jnd-root.neu .jnd-ev time,
+#jnd-root.neu .jnd-empty,#jnd-root.neu .jnd-note,#jnd-root.neu .jnd-note em{color:#6d7889 !important}
+#jnd-root.neu .jnd-prev .info .l u{color:#3c4856 !important}
+#jnd-root.neu .jnd-seg{background:#dfe5ee !important;box-shadow:inset 2px 2px 5px #c3ccd9,inset -2px -2px 5px #fff !important}
+#jnd-root.neu .jnd-seg b.on{background:#cfd6e0 !important}
+/* 深色主题：按钮底色也要跟着黑，别只改字 */
+#jnd-root.neu.dark .jnd-btn{background:#1e242d !important;color:#e7edf6 !important;
+  box-shadow:4px 4px 10px #141920,-4px -4px 10px #2a333f !important}
+#jnd-root.neu.dark .jnd-btn:active{box-shadow:inset 3px 3px 7px #0e1116 !important}
+#jnd-root.neu.dark .jnd-step u,#jnd-root.neu.dark .jnd-numwrap u{background:#1e242d !important;color:#dfe6ef !important;
+  box-shadow:4px 4px 10px #141920,-4px -4px 10px #2a333f !important}
+#jnd-root.neu.dark .jnd-num{background:#171d25 !important;color:#e7edf6 !important;
+  box-shadow:inset 3px 3px 7px #0d1116 !important}
+#jnd-root.neu.dark .jnd-num::placeholder,#jnd-root.neu.dark .jnd-url::placeholder{color:#93a0b0 !important}
+#jnd-root.neu.dark .jnd-numtip{color:#93a0b0 !important}
+#jnd-root.neu.dark #jnd-dlg .btn{background:#1e242d !important;color:#dfe6ef !important;
+  box-shadow:4px 4px 10px #141920,-4px -4px 10px #2a333f !important}
+#jnd-root.neu.dark #jnd-dlg .btn.main{background:#5b6b7e !important;color:#fff !important}
+#jnd-root.neu.dark .jnd-srcops b{background:#1e242d !important;color:#dfe6ef !important}
+#jnd-root.neu.dark .jnd-srcops b.pri{background:#5b6b7e !important;color:#fff !important}
+#jnd-root.neu .jnd-num::placeholder,#jnd-root.neu .jnd-url::placeholder{color:#6d7889 !important}
+#jnd-root.neu.dark .jnd-note em{color:#dfe6ef !important}
+
+/* ===== 无障碍（WCAG AAA / ≥7:1 / 清晰焦点框） =====
+   选择器必须用真实 ID：#jnd-sheet / #jnd-head / #jnd-nav / #jnd-main。
+   早先用 .jnd-hd 等错误类名，头部与内容区根本没被覆盖，所以看起来「不彻底」。 */
+#jnd-root.a11y *{box-shadow:none !important;text-shadow:none !important;backdrop-filter:none !important;
+  filter:none !important;animation:none !important;transition:none !important;border-radius:2px !important}
+/* 整个面板：纯白底 + 2px 黑框 */
+#jnd-root.a11y #jnd-sheet{background:#fff !important;
+  border:2px solid #111 !important;box-shadow:none !important}
+#jnd-root.a11y #jnd-mask{background:rgba(0,0,0,.55) !important}
+#jnd-root.a11y #jnd-head{background:#fff !important;color:#111 !important;
+  border-bottom:2px solid #111 !important}
+#jnd-root.a11y #jnd-head::after{display:none !important}
+#jnd-root.a11y #jnd-head .lg{background:#fff !important;color:#111 !important;
+  border:2px solid #111 !important;box-shadow:none !important}
+#jnd-root.a11y #jnd-head .tt,#jnd-root.a11y #jnd-head .tt .kk,
+#jnd-root.a11y #jnd-head .vv{color:#111 !important;text-shadow:none !important}
+#jnd-root.a11y #jnd-head .x{background:#fff !important;color:#111 !important;
+  border:2px solid #111 !important;box-shadow:none !important}
+#jnd-root.a11y #jnd-head .x:active{background:#000 !important;color:#fff !important}
+#jnd-root.a11y #jnd-body,#jnd-root.a11y #jnd-nav,#jnd-root.a11y #jnd-main{
+  background:#fff !important;color:#111 !important}
+#jnd-root.a11y #jnd-nav{border-bottom:2px solid #111 !important}
+#jnd-root.a11y .jnd-tab{color:#111 !important;border:1px solid #111 !important;margin:4px 2px}
+#jnd-root.a11y .jnd-tab.on{background:#000 !important;color:#fff !important}
+#jnd-root.a11y .jnd-tab.on::before{background:#000 !important;box-shadow:none !important;height:4px !important}
+#jnd-root.a11y .jnd-tab svg,#jnd-root.a11y #jnd-head svg{stroke:#111 !important}
+#jnd-root.a11y .jnd-tab.on svg{stroke:#fff !important}
+#jnd-root.a11y #jnd-main::-webkit-scrollbar-thumb{background:#111 !important}
+/* 内容区所有块级元素：白底黑字黑边 */
+#jnd-root.a11y .jnd-h,#jnd-root.a11y .jnd-row,#jnd-root.a11y .jnd-block,
+#jnd-root.a11y .jnd-btn,#jnd-root.a11y .jnd-acts>div,#jnd-root.a11y .jnd-num,
+#jnd-root.a11y .jnd-seg,#jnd-root.a11y .jnd-seg b,#jnd-root.a11y #jnd-dlg,
+#jnd-root.a11y #jnd-dlg .btn,#jnd-root.a11y .jnd-srcops b,#jnd-root.a11y .jnd-note,
+#jnd-root.a11y .jnd-prev,#jnd-root.a11y .jnd-cur,#jnd-root.a11y .jnd-seat,
+#jnd-root.a11y .jnd-ev,#jnd-root.a11y .jnd-empty,#jnd-root.a11y .jnd-kao{
+  background:#fff !important;color:#111 !important;border:1px solid #111 !important}
+#jnd-root.a11y .jnd-h b,#jnd-root.a11y .jnd-block .t b,#jnd-root.a11y .jnd-block .t i,
+#jnd-root.a11y .jnd-line>b,#jnd-root.a11y .jnd-prev .info .l,#jnd-root.a11y .jnd-row b,
+#jnd-root.a11y .jnd-row i,#jnd-root.a11y .jnd-note,#jnd-root.a11y .jnd-hint,
+#jnd-root.a11y #jnd-head .tt,#jnd-root.a11y #jnd-head .vv{
+  color:#111 !important;text-shadow:none !important}
+#jnd-root.a11y #jnd-head .tt,#jnd-root.a11y #jnd-head .vv{
+  background:#fff !important;border:1px solid #111 !important}
+#jnd-root.a11y .jnd-row .ic{background:#fff !important;color:#111 !important;border:2px solid #111 !important}
+#jnd-root.a11y .jnd-row .ic svg{stroke:#111 !important}
+#jnd-root.a11y .jnd-tab.on,#jnd-root.a11y .jnd-seg b.on,#jnd-root.a11y .jnd-btn.pri,
+#jnd-root.a11y #jnd-dlg .btn.main,#jnd-root.a11y .jnd-sw.on{
+  background:#000 !important;color:#fff !important;border-color:#000 !important}
+/* 滑块小圆点描边：关态白底黑边、开态黑底上仍白点黑边，边界始终清晰 */
+#jnd-root.a11y .jnd-sw{background:#fff !important;border:2px solid #111 !important}
+#jnd-root.a11y .jnd-sw::after{background:#fff !important;border:2px solid #111 !important;box-sizing:border-box !important}
+#jnd-root.a11y .jnd-sw.on::after{background:#fff !important;border-color:#000 !important}
+#jnd-root.a11y :focus-visible,#jnd-root.a11y [tabindex]:focus-visible{
+  outline:3px solid #0b5fff !important;outline-offset:2px !important}
+
 `;
 
-  /* ---------------- DOM ---------------- */
+   
   let root = null, sheet = null, mask = null, nav = null, main = null, chip = null;
   let built = false, curTab = 'show', drawerOpen = false;
 
@@ -412,13 +634,13 @@
     (document.head || document.documentElement).appendChild(s);
   }
 
-  /* ---------------- 构建 ---------------- */
+   
   function build() {
     if (built && root && root.isConnected) return;
     built = true;
     installCss();
 
-    // 页面重绘 / 重复注入时清掉残留层，避免多层遮罩叠在一起吃掉点击
+    
     ['jnd-root', 'jnd-chip'].forEach(id => {
       const old = document.getElementById(id);
       if (old && old.parentNode) old.parentNode.removeChild(old);
@@ -454,7 +676,7 @@
     root.appendChild(sheet);
     (document.body || document.documentElement).appendChild(root);
 
-    // 顶部常驻条已按需求移除：不再创建 #jnd-chip，updateChip 里有 null 兜底
+    
     chip = null;
 
     head.querySelector('#jnd-close').addEventListener('click', close);
@@ -482,15 +704,15 @@
     });
   }
 
-  /* ---------------- 小抄适配层 ---------------- */
+   
   const DXC_ID = 'createIframe';
 
-  /**
-   * 渠道服（4399/7K7K/百度/360/QQ）把牌局塞在 iframe 里，小抄长在子帧里。
-   * 顶层这套面板碰不到那个 document，于是走 postMessage：
-   *   · 下行：把「开/关、宽度比例、贴哪边」推给子帧代理
-   *   · 上行：子帧代理回报容器矩形和牌局快照（阶段/可出杀/手牌数）
-   */
+  
+
+
+
+
+ 
   const kid = { alive: false, got: false, open: false, rect: null, vw: 0, vh: 0, game: null, at: 0 };
 
   function cfgMsg() {
@@ -518,17 +740,17 @@
     const d = e.data;
     if (!d || !d.__jnd) return;
     if (d.__jnd === 'dxc-need') {
-      // 子帧可能嵌了好几层，只有它自己找上门来才回得去
+      
       try { e.source.postMessage(cfgMsg(), '*'); } catch (_) {}
       return;
     }
     if (d.__jnd === 'ime') {
-      // 子帧里的输入框被点：交给原生把键盘抬起来
+      
       try { if (bridge && bridge.ime) bridge.ime(true); } catch (_) {}
       return;
     }
     if (d.__jnd === 'dxc-toggle') {
-      // 子帧里的悬浮球被点：把总开关打开（配置随后推回子帧）
+      
       if (!S.dxcOpen) setDxc(true);
       return;
     }
@@ -558,29 +780,29 @@
   function dxcEl() { return document.getElementById(DXC_ID); }
   function dxcAlive() { return !!dxcEl() || (kid.alive && kid.got); }
 
-  // 原版小抄收起时只留一条 34px 的标题栏（#title-collapsed）。以前无脑把容器
-  // 高度写成整屏，收起来就变成一张空白半透明板盖在牌桌上，看着像「乱跳」。
+  
+  
   function dxcFolded() {
     const c = document.getElementById('title-collapsed');
     if (!c) return false;
-    // 认原版自己写的内联 display：收起态是 flex、展开态是 none。
-    // 不能用计算样式——方砖那张样式表用的是 !important，会把计算值一直顶成 flex，
-    // 展开后还以为自己收着，就再也展不开了。
+    
+    
+    
     const d = c.style.display;
     if (d === 'none') return false;
     if (d === 'flex' || d === 'block') return true;
     try { return getComputedStyle(c).display !== 'none' && c.offsetHeight > 0; } catch (_) { return false; }
   }
 
-  /* ---------------- 收起态：保留原版自己的「小抄」条 ----------------
-   * 原版收起后就是那条「小抄 + 展开箭头」横条（用户认的就是这个样子），
-   * 我们不再另造球：只替它钉位置、顶成实底、管拖动。
-   * 原版自己 #header 上的拖动手势是个「停靠侧栏」动作，收起条上不能放行，
-   * 不然一拖就被它停靠到右边去。位置记在 S.dxcX/dxcY（translate px）。
-   */
-  /* 位置走样式表 !important：原版的拖拽/停靠逻辑会随时往行内写普通优先级的
-   * transform（同一声明槽位会把我们的行内 !important 顶掉，位置就乱跳/错位）。
-   * 作者样式表的 !important 压得过行内普通声明，行内只留我们和它都不打架的外观。 */
+  
+
+
+
+
+ 
+  
+
+ 
   let dxcPosStyle = null;
   function dxcPosCss(rule) {
     if (!dxcPosStyle || !dxcPosStyle.isConnected) {
@@ -627,7 +849,7 @@
       const mv = Math.abs(dx) + Math.abs(dy);
       if (mv > barDrag.moved) barDrag.moved = mv;
       if (barDrag.moved < 6) return;
-      // 挪过了才算拖，这时候才捕获指针；捕获早了会把 click 一起吞掉，条就点不开了
+      
       if (!barDrag.cap) { barDrag.cap = 1; try { p.setPointerCapture(e.pointerId); } catch (_) {} }
       try { e.preventDefault(); } catch (_) {}
       const vw = VW(), vh = VH();
@@ -642,9 +864,9 @@
       const d = barDrag; barDrag = null;
       if (d.cap) { try { p.releasePointerCapture(d.id); } catch (_) {} }
       if (d.moved < 6) {
-        // 收起条上任意一点都算「展开」：原版只有右端的小箭头按钮可点，
-        // 但按原版收起条的样子，用户会点整条。等 60ms 避开 toggle-me 自己的
-        // click（点中箭头时它已经展开，这里就别再点一下把它收回去）。
+        
+        
+        
         setTimeout(() => {
           if (!S.dxcOpen || !dxcFolded()) return;
           const tm = document.getElementById('toggle-me');
@@ -653,7 +875,7 @@
         return;
       }
       saveS();
-      // 拖动结束时浏览器还会补一个 click，不吞掉的话松手就顺手把面板展开了
+      
       const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
       document.addEventListener('click', swallow, true);
       setTimeout(() => document.removeEventListener('click', swallow, true), 360);
@@ -664,10 +886,10 @@
   }
   let barDrag = null;
 
-  /* 自由档展开态的自由拖动：原版 #header 的拖拽是个受限手势——横向最多挪
-   * 155px（Math.min(155,…) 钳制），拖远一点就强制停靠成右侧栏，用户看到的
-   * 就是「只能在线两边拖、跨不过红线、拖完还错位」。自由档把它的手势按死，
-   * 位置整个归我们：left/top 0 + translate，指哪拖哪。位置与收起条共用。 */
+  
+
+
+ 
   let expDrag = null;
   function bindExpandedDrag(p) {
     if (p.__jndExpDrag) return;
@@ -719,7 +941,7 @@
     p.addEventListener('pointercancel', end, true);
   }
 
-  /** 原版每次收起/展开都会重写自己的内联样式，点完马上对两次表 */
+   
   function bindDxcSync(p) {
     if (p.__jndSync) return;
     p.__jndSync = 1;
@@ -729,13 +951,13 @@
     }, true);
   }
 
-  /**
-   * 游戏画布（laya）会在触摸序列里把 pointer 收走，浏览器合成的 click 落点变成
-   * 画布，按钮的 onclick 就收不到 —— 展开态点「收起」就是这么失灵的（实测：
-   * pointerdown 明明命中按钮，click 的 target 却是 layaCanvas）。
-   * 给按钮兜一层：pointerup 之后 60ms 还没等到自己的 click，就手动补一次
-   * （程序 click 不走命中测试，必达）。正常场景 click 会先到，不会重复触发。
-   */
+  
+
+
+
+
+
+ 
   function bindToggleFix(p) {
     const tm = document.getElementById('toggle-me');
     if (!tm || tm.__jndTap) return;
@@ -749,14 +971,14 @@
     }, true);
   }
 
-  /* 锦囊袋开关：管「显示 / 隐藏」。开着入口都在（默认），关了入口藏起来、功能照跑。 */
+   
 
   function daiReady() {
     return !!document.getElementById('jnd-panel');
   }
 
-  /* 锦囊袋显隐：只动入口（圆点 + 面板）的显示，不碰脚本。
-     打 class 而不是 style，锦囊袋自己写 style 也不会打架。 */
+  
+ 
   let daiCssDone = false;
   function applyDaiVis() {
     if (!daiCssDone) {
@@ -776,8 +998,8 @@
     } catch (_) {}
   }
 
-  /* 面板是锦囊袋脚本稍后才插进 DOM 的：盯着它出现，一出现就应用显隐。
-     之后元素一直存在，改一次 class 即可。 */
+  
+ 
   let daiVisObs = null;
   function watchDai() {
     if (daiVisObs) return;
@@ -788,8 +1010,8 @@
     try { mo.observe(document.documentElement, { childList: true, subtree: true }); } catch (_) {}
   }
 
-  /* 锦囊袋别超出屏幕：按视口等比缩小（只缩不放）。
-     用 zoom 而不是 transform —— 锦囊袋自己用 transform 做拖动定位，抢过来会拖不动。 */
+  
+ 
   let daiZoom = 1;
   function fitDai() {
     const p = document.getElementById('jnd-panel');
@@ -809,7 +1031,7 @@
   function applyDxcStyle() {
     const p = dxcEl();
     if (!p) {
-      // 小抄长在子帧里：参数推过去，由帧内代理照自己的视口算缩放
+      
       pushKidCfg();
       return !!(kid.alive && kid.got);
     }
@@ -820,8 +1042,8 @@
     const NATIVE = 230;
     const folded = dxcFolded();
 
-    // ratio>0 按「短边」比例缩放（横屏时用高度，否则一条「小抄」能横到半屏）；
-    // ratio=0 用原始 230px（字最清楚但最占屏）。
+    
+    
     const base = Math.min(vw, vh) || vw || 360;
     const z = ratio > 0.02 ? Math.max(150, Math.round(base * ratio)) / NATIVE : 1;
     p.__jndZ = z;
@@ -834,7 +1056,7 @@
     bindDxcSync(p);
     bindToggleFix(p);
 
-    /* 总开关关着：整个藏掉（原生悬浮球还在，想要时从那开） */
+     
     if (!S.dxcOpen) {
       st.setProperty('visibility', 'hidden', 'important');
       st.setProperty('pointer-events', 'none', 'important');
@@ -842,13 +1064,13 @@
       return true;
     }
 
-    /* ---------- 收起态：保留原版自己的「小抄」条，只钉位置、顶实底 ---------- */
+     
     if (folded) {
-      // 先清掉展开态写过、现在会碍事的行内属性（只清我们记过账的）
+      
       (p.__jndWrote || []).forEach(k => st.removeProperty(k));
       p.__jndWrote = ['opacity', 'background', 'border-radius', 'box-shadow', 'overflow'];
       let bx = Number(S.dxcX), by = Number(S.dxcY);
-      // 没拖过：默认挂在右缘中部（原版小抄以前也待在那一片）
+      
       if (!(bx >= 0) || !(by >= 0)) { bx = Math.round(vw - 96); by = Math.round(vh * 0.52); }
       const r0 = p.getBoundingClientRect();
       const bw = Math.max(60, r0.width || 84), bh = Math.max(28, r0.height || 34);
@@ -858,7 +1080,7 @@
       p.__jndXY = { x: bx, y: by };
       st.setProperty('visibility', 'visible', 'important');
       st.setProperty('pointer-events', 'auto', 'important');
-      // 原版收起是 0.6 半透明，浅色牌桌上像「一块东西」；顶成实心才干净
+      
       st.setProperty('opacity', '1', 'important');
       st.setProperty('background', 'rgba(56,44,34,.97)', 'important');
       st.setProperty('border-radius', '9px', 'important');
@@ -869,7 +1091,7 @@
       return true;
     }
 
-    /* ---------- 展开态：贴边或自由 ---------- */
+     
     st.setProperty('border-radius', '0', 'important');
     st.setProperty('box-shadow', 'none', 'important');
     st.setProperty('overflow', 'visible', 'important');
@@ -877,8 +1099,8 @@
     st.setProperty('background', 'transparent', 'important');
     if (p.classList.contains('jnd-blk')) p.classList.remove('jnd-blk');
     if (side === 'free') {
-      // 「自由」：位置整个归我们（样式表 !important 钉住，见 dxcPosCss 的说明）。
-      // 先清掉贴边/收起写过、现在会碍事的行内属性（只清记过账的）。
+      
+      
       (p.__jndWrote || []).forEach(k => st.removeProperty(k));
       p.__jndWrote = [];
       let ex = Number(S.dxcX), ey = Number(S.dxcY);
@@ -890,37 +1112,37 @@
       S.dxcX = Math.round(ex); S.dxcY = Math.round(ey);
       p.__jndXY = { x: ex, y: ey };
       dxcPosCss(dxcPosRule('exp', ex, ey, Math.round(NATIVE * z)));
-      // 标题栏锁 touch-action：不锁的话浏览器接管手势去滚动，拖不到两下就断
+      
       const hd0 = document.getElementById('header');
       if (hd0) hd0.style.setProperty('touch-action', 'none', 'important');
       bindExpandedDrag(p);
     } else {
-      dxcPosCss('');   // 贴边档位置走行内，样式表让位
-    // 留一点安全边距：贴死 0 的话，标题栏会被游戏自己的顶栏 / 底栏压住一半
+      dxcPosCss('');   
+    
     st.setProperty('top', edge === 'top' ? Math.round(vh * 0.055) + 'px' : 'auto', 'important');
     st.setProperty('bottom', edge === 'bottom' ? Math.round(vh * 0.075) + 'px' : 'auto', 'important');
     st.setProperty('left', side === 'left' ? '0' : 'auto', 'important');
     st.setProperty('right', side === 'right' ? '0' : 'auto', 'important');
-    // 位置和缩放都由我们定：原版会用自己的 translate 把面板拖到屏幕中间或滑出屏幕，
-    // 两边各写一次就变成「乱跳」。
+    
+    
     st.setProperty('transform-origin', edge + ' ' + side, 'important');
     st.setProperty('transform', 'scale(' + z.toFixed(4) + ')', 'important');
     st.setProperty('width', NATIVE + 'px', 'important');
     st.setProperty('height', Math.ceil(vh / z) + 'px', 'important');
     st.setProperty('max-height', 'none', 'important');
-    // 记下这轮写了哪些行内属性，切回「自由」时只清这些，不伤原版自己的
+    
     p.__jndWrote = ['top', 'bottom', 'left', 'right', 'transform', 'transform-origin', 'width', 'height', 'max-height'];
     }
 
-    // 触屏友好尺寸固定开启（原「大按钮模式」开关已去掉，行为不变）
+    
     {
-      // 展开态只剩右上角那个收起按钮，给它一个按得中的尺寸
+      
       const tm = document.getElementById('toggle-me');
       if (tm) tm.style.setProperty('min-height', Math.round(Math.min(72, 34 / z)) + 'px', 'important');
     }
 
-    // 它把自己滑出屏幕后，总开关还开着就拉回来（不然点一下标题就再也找不到）。
-    // 「自由」档不拉：拖到边上变侧边栏是用户自己的安排。
+    
+    
     if (S.dxcOpen && side !== 'free') {
       try {
         const r = p.getBoundingClientRect();
@@ -930,7 +1152,7 @@
       } catch (_) {}
     }
 
-    // 尺寸变化后只做一次落位自检，别每次同步视口都跑（手机上会把主线程拖死）
+    
     const key = side + '|' + edge + '|' + z.toFixed(3) + '|' + vw + 'x' + vh + '|e';
     if (side !== 'free' && p.__jndKey !== key) {
       p.__jndKey = key;
@@ -957,7 +1179,7 @@
     S.dxcOpen = !!open;
     saveS();
     if (!applyDxcStyle()) {
-      // 脚本还没就绪：等待出现
+      
       waitDxc(6000);
     }
     render();
@@ -973,7 +1195,7 @@
     }, 400);
   }
 
-  /* ---------------- 游戏数据观察 ---------------- */
+   
   const obs = {
     seats: [], events: [], phrase: '', sha: '', ok: false
   };
@@ -982,7 +1204,7 @@
     const ph = document.getElementById('phrase');
     const sh = document.getElementById('sha');
     if (!ph && !sh && kid.game) {
-      // 渠道服：牌局数据在子帧里，代理已经算好回传了
+      
       obs.ok = true;
       obs.phrase = kid.game.phrase || '';
       obs.sha = kid.game.sha || '';
@@ -1029,9 +1251,9 @@
       lastSeatSig = sig;
     }
     updateChip();
-    // 小抄是游戏自己在大厅/牌局切换时重建的，只在启动那一下摆样式的话，
-    // 重建后它就回到原版默认的窄条位置（看着像「跑到屏幕中间」）。这里顺带补一次，
-    // 样式是幂等的，不会和它自己的拖动打架。
+    
+    
+    
     if (dxcAlive()) applyDxcStyle();
     seatUiAutoFix();
     if (root && root.classList.contains('open') && (curTab === 'show' || curTab === 'game')) render();
@@ -1048,11 +1270,20 @@
     chip.innerHTML = parts.join(' · ');
   }
 
-  /* ---------------- 渲染各页 ---------------- */
+   
   function sw(on, fn) {
     const d = el('div', 'jnd-sw' + (on ? ' on' : ''));
+    d.setAttribute('tabindex', '-1');
+    // 开关只该切换状态，不该把焦点丢给下面的输入框（那会弹系统键盘）
+    const quiet = e => {
+      try { e.stopPropagation(); } catch (_) {}
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (_) {}
+    };
+    d.addEventListener('pointerdown', quiet, true);
+    d.addEventListener('touchstart', quiet, { capture: true, passive: true });
     d.addEventListener('click', e => {
       e.stopPropagation();
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (_) {}
       d.classList.toggle('on');
       fn(d.classList.contains('on'));
     });
@@ -1066,7 +1297,11 @@
     const rt = el('div', 'rt');
     if (right) rt.appendChild(right);
     r.appendChild(rt);
-    if (onTap) r.addEventListener('click', onTap);
+    if (onTap) r.addEventListener('click', e => {
+      e.stopPropagation();
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (_) {}
+      onTap(e);
+    });
     return r;
   }
 
@@ -1077,12 +1312,12 @@
   function render() {
     if (!main) return;
     main.innerHTML = '';
-    // 旧版把页签记在本地，用户可能停在已下线的「牌局 / 妙计」上，回落到显示页
+    
     const fn = { show: pageShow, ctl: pageCtl, plug: pagePlug, misc: pageMisc, ver: pageVer }[curTab] || pageShow;
     if (fn) fn();
   }
 
-  /* 控制页：把「大小 / 贴边 / 返回」这些最常用的动作集中到一页，手机上不用来回翻 */
+   
   function ratioPct() {
     const r = Number(S.dxcRatio) || 0;
     return r > 0.02 ? Math.round(r * 100) + '%' : '原图';
@@ -1105,7 +1340,7 @@
     return u;
   }
 
-  /* ---------------- 画面：屏幕宽度（像素）+ 浏览器缩放 ---------------- */
+   
 
   function viewW() { return Math.max(0, Math.round(Number(S.viewW) || 0)); }
   function viewZ() { return Math.max(50, Math.min(200, Math.round(Number(S.zoom) || 100))); }
@@ -1115,7 +1350,7 @@
     S.viewW = w; S.zoom = z;
     saveS();
     if (bridge && bridge.view) { try { bridge.view(w, z); return; } catch (_) {} }
-    // 浏览器里调试：直接缩画布
+    
     let st = document.getElementById('jnd-view');
     if (!st) { st = document.createElement('style'); st.id = 'jnd-view'; (document.head || document.documentElement).appendChild(st); }
     const base = VW() || 360;
@@ -1125,10 +1360,10 @@
        '#jnd-root,#jnd-chip,#jnd-qr{zoom:' + (1 / f).toFixed(4) + '!important}');
   }
 
-  /**
-   * − [数值] + 的步进器；输入框可直接键入。
-   * 点输入框要显式抬键盘，WebView 在自定义触控页里不一定自己弹。
-   */
+  
+
+
+ 
   function numBox(val, step, min, max, onChange, opt) {
     const o = opt || {};
     const wrap = el('div', 'jnd-numwrap');
@@ -1147,7 +1382,7 @@
       if (n < min) n = min;
       if (n > max) n = max;
       inp.value = n > 0 ? String(n) : '';
-      // 值没变就别回调：回调会重排整页，输入框一失焦就把键盘顶掉
+      
       if (n === cur) return;
       cur = n;
       onChange(n);
@@ -1169,7 +1404,7 @@
   function pageCtl() {
     main.appendChild(h('小抄控制'));
 
-    /* ① 快捷操作：返回类动作放最上面，一进来就能点 */
+     
     const acts = el('div', 'jnd-acts');
     const act = (txt, ic, pri, fn) => {
       const d = el('div', pri ? 'pri' : '', (ic || '') + '<span>' + txt + '</span>');
@@ -1192,7 +1427,7 @@
     }));
     main.appendChild(acts);
 
-    /* ② 大小 */
+     
     const b1 = el('div', 'jnd-block');
     b1.appendChild(el('div', 't',
       '<div class="ic">' + IC.ctl + '</div><div><b>小抄大小</b><i>' +
@@ -1217,7 +1452,7 @@
     b1.appendChild(c1b);
     main.appendChild(b1);
 
-    /* ③ 画面：屏幕宽度（像素）与浏览器缩放 */
+     
     const b3 = el('div', 'jnd-block');
     b3.appendChild(el('div', 't',
       '<div class="ic">' + IC.hand + '</div><div><b>屏幕宽度</b><i>' +
@@ -1240,7 +1475,7 @@
     main.appendChild(b3);
     main.appendChild(b4);
 
-    /* ④ 贴边：横向 + 纵向，分两行写清楚，避免四个按钮连成一片分不清 */
+     
     const b2 = el('div', 'jnd-block');
     b2.appendChild(el('div', 't',
       '<div class="ic">' + IC.show + '</div><div><b>贴边位置</b><i>避开手牌与出牌按钮，按习惯放</i></div>'));
@@ -1290,9 +1525,9 @@
       sw(S.dxcOpen, v => setDxc(v)),
       () => setDxc(!S.dxcOpen)));
 
-    // 和小抄展开放在一起：两者都是「桌面上留什么」的开关。
-    // 锦囊袋这颗管的是「显示 / 隐藏」：开着圆点和面板都在（默认），
-    // 关了整个入口藏起来，脚本功能（技能提示 / 推荐用牌）照常在后台跑。
+    
+    
+    
     main.appendChild(row(IC.pouch, '锦囊袋',
       daiReady() ? (S.daiOpen
         ? '显示中 · 武将技能提示、推荐用牌都在里面'
@@ -1334,7 +1569,7 @@
         return seg;
       })()));
 
-    // 预览卡
+    
     const prev = el('div', 'jnd-prev');
     prev.innerHTML =
       '<div class="card"><div class="cn">杀</div><em>' + (obs.sha || '—') + '</em><div class="lb">可出杀</div></div>' +
@@ -1349,15 +1584,26 @@
       '不改动其取数与判定逻辑。<br>' +
       '小抄底部的 <em>ID / 昵称</em> 要等进入牌局、收到自己的玩家资料后才会填上，' +
       '在大厅或房间里是空的，属正常现象。'));
+
+    main.appendChild(row(IC.show, '投屏当前屏幕',
+      '同一 WiFi 下用另一台设备打开地址看当前画面；点后助手会先收起',
+      el('div', 'jnd-btn', '投屏'), () => {
+        if (!bridge || !bridge.screenLan) { toast('宿主不支持投屏'); return; }
+        close();
+        setTimeout(() => {
+          try { bridge.screenLan(); } catch (_) { toast('投屏失败'); }
+        }, 380);
+      }));
+
   }
 
-  /* ---------------- 明牌层（原版小抄的「明牌框框」） ---------------- */
-  /**
-   * 明牌框框是原版脚本自己画的一层：把 Laya 里每个座位的坐标投影到页面上，
-   * 再在 #seat-dom-portal 里摆牌。它只在脚本初始化那一下建层，开关按下去
-   * 若层还没建好（没进牌局 / Laya 还没起），就什么都不会发生——看着像「开关没用」。
-   * 这里做两件事：把当前状态摊开给人看，以及替它把开关重启一次逼它重建。
-   */
+   
+  
+
+
+
+
+ 
   function seatUiState() {
     const cb = document.getElementById('seatUISwitch');
     const mode = document.getElementById('seatRenderModeSwitch');
@@ -1388,10 +1634,10 @@
   }
 
   let seatFixTried = false;
-  /**
-   * 进了牌局、开关也开着，却一个座次都没画出来：多半是脚本建层那一下 Laya 还没起来，
-   * 建了个空层就再也不建了。每页只自动替用户按一次「重绘」，不反复折腾。
-   */
+  
+
+
+ 
   function seatUiAutoFix() {
     if (seatFixTried) return;
     const s2 = seatUiState();
@@ -1406,7 +1652,7 @@
   function seatUiRepaint() {
     const cb = document.getElementById('seatUISwitch');
     if (!cb) { toast('未进入牌局，无法重绘'); return; }
-    // 关一次再开一次：原版的 change 处理器会重新建层（Jn(true)）
+    
     cb.checked = false;
     cb.dispatchEvent(new Event('change', { bubbles: true }));
     setTimeout(() => {
@@ -1417,7 +1663,7 @@
     }, 420);
   }
 
-  /* ---------------- 小抄脚本源（换新版脚本不用重装 App） ---------------- */
+   
   let srcOpen = false;
 
   function dxcInfo() {
@@ -1570,7 +1816,7 @@
   function pageMisc() {
     main.appendChild(h('综合'));
 
-    /* 键盘点不出来的应急入口：有的机器/页面点输入框不弹，这里强抬一次 */
+     
     main.appendChild(row(IC.kb, '调出系统键盘',
       '输入框点不出键盘时，用这一下强制调起',
       el('div', 'jnd-btn', '调出'), () => popKeyboard()));
@@ -1618,13 +1864,15 @@
     return px + ' · ' + ms;
   }
 
-  /* ---------------- 检查更新 ----------------
-   * 锦囊袋的「版本」页签在手机上被隐藏了（内容与这里重复），
-   * 所以把手助本体与锦囊袋插件的更新检查都收到这一处：
-   * 一次检查两处，有新版就弹确认，确认后下载。 */
+  
+
+
+ 
   const UP_DAI = 'https://sh-sgs.net/script/jinnangdai.version.json';
   const UP_APP = 'https://raw.githubusercontent.com/user7050030/jinnang-mobile/main/version.json';
-  // 小抄脚本走作者自己的发布源（脚本里的 @updateURL / @downloadURL）
+  
+  const UP_SYN_CDN = 'https://cdn.jsdelivr.net/gh/user7050030/sgs-synthesize-plugin@main/sgs-synthesize-plugin.user.js';
+  const UP_SYN = 'https://raw.githubusercontent.com/user7050030/sgs-synthesize-plugin/main/sgs-synthesize-plugin.user.js';
   const UP_DXC_META = 'https://cdn.jsdelivr.net/gh/lkfun/lkfun.github.io@main/script/daxiaochao.meta.js';
   const UP_DXC_URL = 'https://cdn.jsdelivr.net/gh/lkfun/lkfun.github.io@main/script/daxiaochao.user.js';
   const DAI_BUILTIN = '1.7.3';
@@ -1652,7 +1900,7 @@
     });
   }
 
-  /* 版本比较：1.7.10 > 1.7.9，返回 1 / 0 / -1 */
+   
   function cmpVer(a, b) {
     const pa = String(a || '').match(/\d+/g) || [];
     const pb = String(b || '').match(/\d+/g) || [];
@@ -1672,8 +1920,8 @@
     return DAI_BUILTIN;
   }
 
-  /* 调原生异步任务：原生完成后回调 window.__gmResolve(id, json)，
-     gm-shim 里给这类任务留了 __jndNative 兜底表。 */
+  
+ 
   function nativeTask(name, args, timeoutMs) {
     return new Promise(resolve => {
       if (!bridge || typeof bridge[name] !== 'function') {
@@ -1711,6 +1959,36 @@
     if (old && old.parentNode) old.parentNode.removeChild(old);
   }
 
+  function showLanShot(url) {
+    closeDlg();
+    const dlg = el('div');
+    dlg.id = 'jnd-dlg';
+    const box = el('div', 'box');
+    box.innerHTML =
+      '<div class="ttl">屏幕投屏</div>' +
+      '<div class="sub">同一 WiFi 下，用电脑 / 平板 / 另一台手机打开这个地址</div>' +
+      '<div class="item"><span>地址</span><b style="word-break:break-all;text-align:right">' + url + '</b></div>' +
+      '<div class="act"><div class="btn" data-a="copy">复制地址</div>' +
+      '<div class="btn main" data-a="ok">知道了</div></div>';
+    dlg.appendChild(box);
+    root.appendChild(dlg);
+    dlg.classList.add('on');
+    box.querySelector('[data-a=ok]').addEventListener('click', closeDlg);
+    box.querySelector('[data-a=copy]').addEventListener('click', () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        toast(ok ? '地址已复制' : '复制失败，长按地址手动复制');
+      } catch (_) { toast('复制失败，长按地址手动复制'); }
+    });
+  }
+
   function showUpdateDialog(items, btnEl) {
     closeDlg();
     const dlg = el('div');
@@ -1720,7 +1998,7 @@
       '<div class="ttl">发现新版本</div>' +
       '<div class="sub">确认后立即下载并替换，无需手动重装。</div>' +
       items.map(it => '<div class="item"><span>' +
-        (it.kind === 'dai' ? '锦囊袋插件' : it.kind === 'dxc' ? '小抄脚本' : '三国杀手机助手') +
+        (it.kind === 'dai' ? '锦囊袋插件' : it.kind === 'dxc' ? '小抄脚本' : it.kind === 'syn' ? '体验优化综合插件' : '三国杀手机助手') +
         '</span><span class="arw">v' + it.from + ' →</span><b>v' + it.to + '</b></div>').join('') +
       '<div class="act"><div class="btn" data-a="no">稍后</div>' +
       '<div class="btn main" data-a="go">立即更新</div></div>';
@@ -1738,7 +2016,7 @@
       goBtn.style.pointerEvents = 'none';
       box.querySelector('[data-a=no]').style.display = 'none';
 
-      // 串行：先把锦囊袋下完，再装本体（装机会杀进程，放最后）
+      
       let p = Promise.resolve();
       items.forEach(it => {
         p = p.then(() => {
@@ -1748,6 +2026,18 @@
               if (bridge && bridge.dxcSetSrc) {
                 bridge.dxcSetSrc(it.url);
                 toast('小抄已更新到 v' + it.to + '，页面重载中');
+              } else {
+                toast('宿主不支持在线换脚本');
+              }
+            } catch (_) { toast('调用失败'); }
+            return true;
+          }
+          if (it.kind === 'syn') {
+            goBtn.textContent = '更新综合插件…';
+            try {
+              if (bridge && bridge.synSetSrc) {
+                bridge.synSetSrc(it.url);
+                toast('综合插件已更新到 v' + it.to + '，页面重载中');
               } else {
                 toast('宿主不支持在线换脚本');
               }
@@ -1781,6 +2071,23 @@
     });
   }
 
+  /** 全部已是最新时也弹一张清单，四项都在，别只闪一条 toast */
+  function showLatestDialog(items) {
+    closeDlg();
+    const dlg = el('div');
+    dlg.id = 'jnd-dlg';
+    const box = el('div', 'box');
+    box.innerHTML =
+      '<div class="ttl">已是最新</div>' +
+      '<div class="sub">当前本机版本，检查过作者发布源后没有更高版本。</div>' +
+      items.map(it => '<div class="item"><span>' + it[0] + '</span><b>v' + it[1] + '</b></div>').join('') +
+      '<div class="act"><div class="btn main" data-a="ok">知道了</div></div>';
+    dlg.appendChild(box);
+    root.appendChild(dlg);
+    dlg.classList.add('on');
+    box.querySelector('[data-a=ok]').addEventListener('click', closeDlg);
+  }
+
   function checkUpdate(btnEl) {
     if (upBusy) return;
     upBusy = true;
@@ -1788,7 +2095,7 @@
 
     const daiFrom = daiLocalVer();
     const appFrom = (() => {
-      // 清单里的连字符写法（2.9.6-beta）展示时统一成带空格的形式
+      
       const norm = v => String(v).replace(/^v/i, '').trim()
         .replace(/-/g, ' ')
         .replace(/\b(alpha|beta|rc)\b/gi, m => m.charAt(0).toUpperCase() + m.slice(1).toLowerCase());
@@ -1796,7 +2103,7 @@
       catch (_) { return VERSION; }
     })();
 
-    // 小抄脚本：读作者 meta.js 里的 @version
+    
     let dxcFrom = '1.19.5';
     try { const di = dxcInfo(); if (di) dxcFrom = String(di.ver || di.builtin || dxcFrom); } catch (_) {}
 
@@ -1824,6 +2131,39 @@
       return null;
     }).catch(() => null);
 
+    const synFrom = synVer();
+    const parseSynVer = (r, url) => {
+      if (!r || !r.ok) return null;
+      const m = String(r.text).match(/@version\s+([0-9][0-9.]*)/);
+      return m ? { ver: m[1], url } : null;
+    };
+    const synJob = (async () => {
+      let remote = null;
+      // 原生网络栈没有 CORS/缓存问题，优先用它；失败再退回页面请求
+      try {
+        if (bridge && bridge.synRemoteVer) {
+          const r = await nativeTask('synRemoteVer', [], 20000);
+          if (r && r.ver) remote = { ver: String(r.ver), url: String(r.url || UP_SYN) };
+        }
+      } catch (_) {}
+      if (!remote) {
+        const pair = await Promise.all([
+          netText(UP_SYN_CDN).catch(() => ({ ok: false })),
+          netText(UP_SYN).catch(() => ({ ok: false }))
+        ]);
+        const a = parseSynVer(pair[0], UP_SYN_CDN);
+        const b = parseSynVer(pair[1], UP_SYN);
+        let best = a;
+        if (!best || (b && cmpVer(b.ver, best.ver) > 0)) best = b;
+        remote = best;
+      }
+      if (!remote) return null;
+      if (cmpVer(remote.ver, synFrom) > 0) {
+        return { kind: 'syn', from: synFrom, to: remote.ver, url: remote.url };
+      }
+      return null;
+    })().catch(() => null);
+
     const appJob = netText(UP_APP).then(r => {
       if (!r.ok) return null;
       try {
@@ -1837,12 +2177,17 @@
       return null;
     }).catch(() => null);
 
-    Promise.all([daiJob, appJob, dxcJob]).then(list => {
+    Promise.all([daiJob, appJob, dxcJob, synJob]).then(list => {
       upBusy = false;
       const ups = list.filter(Boolean);
       if (btnEl) btnEl.textContent = '检查';
       if (!ups.length) {
-        toast('已是最新：手机助手 v' + appFrom + '，锦囊袋 v' + daiFrom + '，小抄 v' + dxcFrom);
+        showLatestDialog([
+          ['三国杀手机助手', appFrom],
+          ['锦囊袋插件', daiFrom],
+          ['小抄脚本', dxcFrom],
+          ['体验优化综合插件', synFrom]
+        ]);
         return;
       }
       showUpdateDialog(ups, btnEl);
@@ -1854,12 +2199,25 @@
     const updBtn = el('div', 'jnd-btn', '检查');
     updBtn.addEventListener('click', e => { e.stopPropagation(); checkUpdate(updBtn); });
     main.appendChild(row(IC.refresh, '检查更新',
-      '手机助手 v' + VERSION + ' · 锦囊袋 v' + daiLocalVer() + ' · 小抄 v' + dxcVer(), updBtn));
+      '手机助手 v' + VERSION + ' · 锦囊袋 v' + daiLocalVer() + ' · 小抄 v' + dxcVer() + ' · 综合插件 v' + synVer(), updBtn));
+
+    (() => {
+      const i = synInfo();
+      const right = i && i.custom ? el('div', 'jnd-btn', '恢复内置') : el('div', 'jnd-btn', '内置');
+      const r = row(IC.plug, '体验优化综合插件',
+        'v' + synVer() + '　检查更新时一并比对', right);
+      if (i && i.custom) r.addEventListener('click', e => {
+        e.stopPropagation();
+        if (bridge && bridge.synSetSrc) { try { bridge.synSetSrc(''); } catch (_) {} }
+        toast('正在恢复内置综合插件…');
+      });
+      main.appendChild(r);
+    })();
 
     main.appendChild(row(IC.ver, '三国杀手机助手', 'v' + VERSION + '　构建 2026-11',
       el('div', 'jnd-btn', '当前')));
 
-    // 下过插件新版才出现：给一条回滚路，坏版不至于只能重装应用
+    
     let daiSt = null;
     try { daiSt = bridge && bridge.daiUpdateState ? JSON.parse(bridge.daiUpdateState()) : null; } catch (_) {}
     if (daiSt && daiSt.cached) {
@@ -1902,18 +2260,18 @@
       '使用风险由使用者自行承担。'));
   }
 
-  /* ---------------- 功能实现 ---------------- */
+   
   function toast(m) {
     if (bridge && bridge.toast) { try { bridge.toast(m); return; } catch (_) {} }
     log(m);
   }
 
-  /* 网页账密登录回执：原生弹层把登录完成后的回调地址交到这里，
-     再喂给统一登录器的 webFinish 完成整条登录链路。 */
+  
+ 
   window.__JND_WEB_LOGIN__ = (provider, href) => {
     const UL = window.__JND_UNIFIED_LOGIN;
     if (!UL || typeof UL.webFinish !== 'function') return;
-    // 先给个即时反馈：回调已经拿到了，接下来是换取登录凭据，别让人以为没反应
+    
     if (qrBox) {
       const st = qrBox.querySelector('#jnd-qr-state');
       if (st) { st.style.color = '#e8d09a'; st.textContent = '账号已登录，正在进入游戏…'; }
@@ -1936,18 +2294,29 @@
     }
   };
 
-  /* ---------------- 综合插件状态 ----------------
-   * 红点清理 / 屏蔽对手发言 / 屏蔽皮肤特效 / 屏蔽武将台词这些功能
-   * 全部由「三国杀·体验优化综合插件」提供（随包注入，游戏内自带设置面板，
-   * 入口在锦囊袋的圆点/悬浮球），本面板不再各写一套。 */
+  
+
+
+ 
   function synInfo() {
+    try {
+      if (bridge && bridge.synInfo) {
+        const j = JSON.parse(bridge.synInfo());
+        if (j) return { on: true, ver: String(j.ver || ''), builtin: String(j.builtin || ''), custom: !!j.custom };
+      }
+    } catch (_) {}
     const s = window.__SGS_SYNTHESIZE__;
     if (!s || s === true) return s ? { on: true, ver: '' } : { on: false, ver: '' };
     return { on: true, ver: String(s.version || '') };
   }
 
-  /* 锦囊袋 1.7.3：武将技能提示 / 推荐用牌等由它提供，9.8MB 的原版脚本随包带着，
-   * 游戏页 fetch 本地拦截地址后 eval。这里只是看它有没有起来。 */
+  function synVer() {
+    const i = synInfo();
+    return i && i.ver ? String(i.ver) : (i && i.builtin ? String(i.builtin) : '1.2.3');
+  }
+
+  
+ 
   function daiInfo() {
     const w = window;
     if (!w.__JND_RUNTIME_STARTED && !w.__JND && !w.__JND_BOOTSTRAP) return { on: false, ver: '1.7.3' };
@@ -1959,12 +2328,12 @@
     return { on: true, ver: ver };
   }
 
-  /**
-   * 强抬系统键盘。
-   * WebView 里没有可编辑元素拿到焦点时，原生的 showSoftInput 基本会被系统吞掉，
-   * 所以要先用一个隐形输入框把焦点要过来，再让原生抬键盘。
-   * 这是「输入框点不出键盘」时的应急通道，正常点击输入框仍然走焦点自动抬键盘那条路。
-   */
+  
+
+
+
+
+ 
   function popKeyboard() {
     let host = document.getElementById('jnd-ime-host');
     if (!host) {
@@ -1986,17 +2355,17 @@
       toast('已请求调出键盘');
       return;
     }
-    // 浏览器里调试：焦点在输入框上，键盘会自己出来
+    
     if (focused) toast('键盘已调出'); else toast('仅应用内可用');
   }
 
-  /* ---------------- 点按代替悬浮 ---------------- */
-  /**
-   * 房间座位的操作菜单（坐下/添加AI/关闭/邀请）是鼠标悬浮（hover）才弹的，
-   * 触屏没有 hover，等于点不出来。这里在按下游戏画布的瞬间先合成一次
-   * 「鼠标挪到按下点」的 move 事件：hover 效果先出现，菜单弹出并保持；
-   * 点别处时鼠标跟着挪走，菜单自然关闭。原生点击照常发，不影响别的操作。
-   */
+   
+  
+
+
+
+
+ 
   function tapHover() {
     const cv = document.getElementById('layaCanvas') || document.querySelector('canvas');
     if (!cv || cv.__jndHover) return;
@@ -2015,7 +2384,7 @@
   }
   setInterval(tapHover, 2000);
 
-  /* ---------------- 视图同步 ---------------- */
+   
   let syncPending = false;
   function syncViewport() {
     if (!root || syncPending) return;
@@ -2034,7 +2403,7 @@
     });
   }
 
-  /* ---------------- 显隐 ---------------- */
+   
   function open() {
     build();
     drawerOpen = true;
@@ -2052,20 +2421,20 @@
   window.__JND_CLOSE__ = close;
   window.__JND_OPEN__ = open;
 
-  /* ---------------- 扫码浮层 ---------------- */
+   
   const PROVIDER_NAME = {
     qq: 'WEGAME QQ', wx: 'WEGAME 微信', bilibili: 'BILIBILI', steam: 'STEAM',
     oppo: 'OPPO', xiaomi: '小米', vivo: 'vivo', huawei: '华为', honor: '荣耀'
   };
-  // 渠道名一律大写：STEAM / WEGAME 这类缩写跟界面上其它地方保持一致，
-  // 免得同一个渠道在首页写 STEAM、到了扫码框变成 steam。
+  
+  
   const upperName = v => String(v || '').replace(/[a-z]+/g, m => m.toUpperCase());
   const QR_ERROR = {
     PROVIDER_UNAVAILABLE: '该渠道暂不可用',
     NETWORK_ERROR: '连不上 STEAM 认证服务',
     QR_EXPIRED: '二维码已过期，请重新获取',
     REDIRECT_TRANSPORT_UNAVAILABLE: '接口异常，请重试',
-    // STEAM 这条链路的失败点很多，逐段给出人话，别一律「登录未完成」
+    
     STEAM_REDIRECT_UNAVAILABLE: '连不上 STEAM 认证服务',
     STEAM_PREFLIGHT_SESSION_PRESENT: 'STEAM 会话冲突，先退出其它窗口的 Steam 登录',
     STEAM_RESULT_MISSING: 'STEAM 没有返回登录结果，重新获取',
@@ -2075,11 +2444,11 @@
     STEAM_GAME_CALLBACK_UNAVAILABLE: 'STEAM 登录成功，但游戏没接住凭据',
     STEAM_QR_ENCODING_FAILED: '二维码生成失败，重新获取',
     STEAM_SESSION_COOKIE_UNAVAILABLE: '拿不到 Steam 登录态，重新获取',
-    // 403 基本不是 Steam 给的：多半是 DNS 被污染、请求打到了别人的服务器
+    
     HTTP_403: '认证请求被打到了假地址（DNS 污染）'
   };
 
-  // Steam 的认证域名在国内网络会被间歇性掐断，光说「网络失败」没用，要给下一步
+  
   const QR_HINT = {
     NETWORK_ERROR: '当前网络拦截了 STEAM 认证服务。先开加速器（如 UU）或代理，再点「重新获取」',
     REQUEST_TIMEOUT: '请求超时，多半也是被网络拦截，开代理后再试',
@@ -2089,19 +2458,19 @@
     HTTP_403: 'STEAM 认证域名被网络拦截，这次连的是污染地址。开加速器（需覆盖模拟器 / 本机）或代理后再点「重新获取」'
   };
 
-  // 网络类失败会自己再试一次：Steam 的 TLS 断连是间歇性的，重试常常就好了
+  
   const QR_NET_RETRY = /NETWORK|TIMEOUT|REDIRECT_UNAVAILABLE|^ERR_/;
 
   let qrBox = null, qrUnsub = null, qrProvider = '', qrStartedAt = 0, qrRetried = false, qrWatch = null;
   let qrEntered = 0, qrAuto = 0;
-  let lanLast = '';        // 已经推到局域网页面上的那张码
+  let lanLast = '';        
 
-  /**
-   * 扫码成功之后，统一登录器不会自己跳转——它在登录框里摆了个「进入游戏」按钮，
-   * 点下去才把凭据交给客户端并 location.assign 到牌局页。
-   * 我们的二维码浮层正好压在它上面，玩家看不到也点不到，于是就卡在「正在进入游戏」。
-   * 这里替玩家点一下；找不到按钮（比如登录框还没渲染完）就交给「立即进入」手动重试。
-   */
+  
+
+
+
+
+ 
   function qrEnterButton() {
     const list = ['#jnd-wg-game-choice .goto-btn', '.login-box .goto-btn', '#jnd-wg-game-choice input[type=button]', '.goto-btn'];
     for (const sel of list) {
@@ -2112,7 +2481,7 @@
   }
 
   function qrTryEnter() {
-    // 优先走登录器自己的进入接口：卡片是它渲染的，切渠道/隐藏时点 DOM 会 miss
+    
     const UL = window.__JND_UNIFIED_LOGIN;
     if (UL && typeof UL.enter === 'function') {
       try {
@@ -2133,14 +2502,14 @@
     qrBox = null;
   }
 
-  /* ---------------- 投到另一块屏幕：局域网只读页面 ---------------- */
+   
 
   function lanInfo() {
     try { if (bridge && bridge.qrShareInfo) return JSON.parse(bridge.qrShareInfo()); } catch (_) {}
     return { on: false, url: '', port: 0, ip: '' };
   }
 
-  /** 起服务并塞进这张码；返回给用户看的地址，失败返回空串 */
+   
   function lanStart(src, box) {
     if (!src) return '';
     let title = '', sub = '';
@@ -2161,7 +2530,7 @@
     try { if (bridge && bridge.qrShareStop) bridge.qrShareStop(); } catch (_) {}
   }
 
-  /** 扫码浮层里的地址块：只在投送时展开 */
+   
   function lanPaint() {
     if (!qrBox) return;
     const box = qrBox.querySelector('#jnd-qr-lanbox');
@@ -2180,10 +2549,10 @@
     }
   }
 
-  // 画中画里只剩这块：底不透明，缩窗后才不会透出游戏画面
+  
   window.__JND_PIP__ = function (src) {
-    // 画中画里只看这块码：先把整页缩放临时摘掉。
-    // 留着 html{zoom:f} 的话，vw/vh 会被再缩一次，遮罩只盖得住左上角一块。
+    
+    
     const de = document.documentElement;
     if (window.__JND_PIP_ZOOM__ == null) {
       window.__JND_PIP_ZOOM__ = de.style.getPropertyValue('zoom') || '';
@@ -2249,13 +2618,13 @@
     (document.body || document.documentElement).appendChild(wrap);
     qrBox = wrap;
 
-    // 网页登入：应用内打开渠道的账号密码登录页（跟锦囊微端同一套网页协议，
-    // 统一登录器 webURL 生成地址、原生弹层 WebView 展示）。登录完成后回调地址
-    // 被原生拦下交给 __JND_WEB_LOGIN__ → webFinish，直接完成登录，不用扫码。
+    
+    
+    
     wrap.querySelector('#jnd-qr-web').addEventListener('click', () => {
       const UL = window.__JND_UNIFIED_LOGIN;
       if (!UL || typeof UL.webURL !== 'function') { toast('统一登录器未就绪，稍后再试'); return; }
-      // provider 以登录器快照为准：qrProvider 在个别入口（从面板直接开门）可能是空的
+      
       let provider = qrProvider;
       try {
         const snap = typeof UL.get === 'function' ? UL.get() : null;
@@ -2275,7 +2644,7 @@
       }).catch(e => toast('打开失败：' + ((e && e.message) || e)));
     });
 
-    // 存成 PNG：可放进模拟器自带的摄像头图源，或者打印出来用
+    
     wrap.querySelector('#jnd-qr-save').addEventListener('click', () => {
       const img = wrap.querySelector('#jnd-qr-img');
       const src = img && img.getAttribute('src');
@@ -2285,7 +2654,7 @@
       toast(r ? '已存到「' + r + '」' : '保存失败');
     });
 
-    // 投到另一块屏幕：手机自己扫不到自己，让电脑/平板上的浏览器显示这张码
+    
     wrap.querySelector('#jnd-qr-lan').addEventListener('click', () => {
       const img = wrap.querySelector('#jnd-qr-img');
       const src = img && img.getAttribute('src');
@@ -2313,7 +2682,7 @@
     wrap.querySelector('#jnd-qr-retry').addEventListener('click', (ev) => {
       const self = ev.currentTarget;
       if (self.dataset && self.dataset.mode === 'enter') {
-        // 扫码已完成，只差那一下「进入游戏」
+        
         if (!qrTryEnter()) {
           const s = qrBox && qrBox.querySelector('#jnd-qr-sub');
           if (s) s.textContent = '未找到「进入游戏」按钮，请点「重新获取」';
@@ -2340,15 +2709,15 @@
     const name = upperName(PROVIDER_NAME[snap && snap.provider] || (snap && snap.provider) || qrProvider);
     title.textContent = (name ? name + ' ' : '') + '扫码登录';
 
-    // 统一登录器的快照里图叫 qr（PNG data URL），老版本叫 image —— 两个都认，
-    // 之前只认 image，于是二维码明明拿到了，框里却一直转「正在获取二维码…」。
+    
+    
     const qrSrc = snap && (snap.qr || snap.image);
     if (qrSrc) {
       if (img.getAttribute('src') !== qrSrc) img.src = qrSrc;
       img.style.display = 'block';
       wait.style.display = 'none';
       window.__JND_LAST_QR__ = qrSrc;
-      // 投送中就把新码同步过去：这类登录码两分钟左右就换一张
+      
       if (lanInfo().on && lanLast !== qrSrc) {
         lanLast = qrSrc;
         try { if (bridge && bridge.qrShare) bridge.qrShare(qrSrc, title.textContent, ''); } catch (_) {}
@@ -2360,10 +2729,10 @@
       const code = snap.error.code || '';
       const known = QR_ERROR[code];
       state.style.color = '#e0755f';
-      // 认不出来的错误码也照样摆出来（小字），否则只能回一句「登录未完成」，没法查
+      
       state.textContent = known || snap.error.message || (/EXPIRED/.test(code) ? '二维码已过期' : '登录未完成');
       sub.textContent = QR_HINT[code] || (code ? '错误码：' + code : '');
-      // 上一轮可能是「已扫码」状态，按钮文字得复位，不然点它会去点「进入游戏」
+      
       retry.textContent = '重新获取';
       delete retry.dataset.mode;
       img.style.display = 'none';
@@ -2372,7 +2741,7 @@
       retry.style.display = 'flex';
       log('qr error ' + qrProvider + ' ' + code);
 
-      // 网络类失败自动再拉一次：Steam 的 TLS 是间歇性断的，重试往往就过了
+      
       if (QR_NET_RETRY.test(code) && qrAuto < 1) {
         qrAuto++;
         log('qr auto retry ' + qrProvider);
@@ -2393,14 +2762,14 @@
       if (!qrEntered) {
         qrEntered = 1;
         log('qr ready ' + qrProvider);
-        // 登录框/凭据可能还在渲染，多点几次；调用成功后页面自己会跳走，
-        // 浮层也顺手收掉——它盖在登录框上面，留着只会挡住「进入游戏」卡片。
+        
+        
         [300, 1200, 2600].forEach(ms => setTimeout(() => {
           if (!qrBox) return;
           if (qrTryEnter()) setTimeout(() => { if (qrBox) destroyQrOverlay(); }, 1200);
         }, ms));
-        // 兜底：6 秒还没跳走，就把浮层收掉，让玩家自己点页面上的「进入游戏」，
-        // 总比一直盖着一块「正在进入游戏」强。
+        
+        
         const at = location.href;
         setTimeout(() => {
           if (qrBox && location.href === at) { log('qr enter fallback'); destroyQrOverlay(); }
@@ -2419,8 +2788,8 @@
   window.__JND_START_LOGIN__ = function (provider, isRetry) {
     if (!isRetry && window.__JND_LOGIN_CANCELED__ === provider) return 'canceled';
     const ul = window.__JND_UNIFIED_LOGIN;
-    // 统一登录器只挂在登录页。已经进牌局、或页面根本没有登录器时，
-    // 别再造一块二维码浮层盖上去——那会让人以为「登录没成功，还在二维码界面」。
+    
+    
     if (!ul || typeof ul.start !== 'function') return 'pending';
     build();
     qrProvider = provider;
@@ -2440,8 +2809,8 @@
     }
     log('qr start ' + provider + (isRetry ? ' (retry)' : ''));
 
-    // 兜底：12 秒还是一片空白就别让人对着「正在获取二维码…」干等了，
-    // 直接把最可能的原因（网络把 Steam 认证掐了）摆出来 + 给「重新获取」。
+    
+    
     clearTimeout(qrWatch);
     qrWatch = setTimeout(() => {
       if (!qrBox) return;
@@ -2457,7 +2826,7 @@
 
   window.__JND_QR_CLOSE__ = destroyQrOverlay;
 
-  /* ---------------- 对外接口 ---------------- */
+   
   window.__JND_OPEN__ = () => open();
   window.__JND_CLOSE__ = () => close();
   window.__JND_TOGGLE__ = () => {
@@ -2483,43 +2852,87 @@
     sha: obs.sha, phrase: obs.phrase
   });
 
-  /* ---------------- 启动 ---------------- */
+   
+  window.__JND_LAN_SHOT__ = url => {
+    try { open(); } catch (_) {}
+    showLanShot(url || '（没拿到地址）');
+  };
+
   function boot() {
     try { build(); } catch (e) { log('build err ' + e); }
+    try {
+      const th = bridge && bridge.homeTheme ? String(bridge.homeTheme()) : 'default';
+      root.classList.toggle('neu', th.indexOf('neu') === 0);
+      root.classList.toggle('dark', /Dark$/.test(th));
+      root.classList.toggle('a11y', th === 'a11y');
+    } catch (_) {}
+    setInterval(() => {
+      try {
+        const th = bridge && bridge.homeTheme ? String(bridge.homeTheme()) : 'default';
+        const neu = th.indexOf('neu') === 0, dk = /Dark$/.test(th), a11y = th === 'a11y';
+        if (root.classList.contains('neu') !== neu) root.classList.toggle('neu', neu);
+        if (root.classList.contains('dark') !== dk) root.classList.toggle('dark', dk);
+        if (root.classList.contains('a11y') !== a11y) root.classList.toggle('a11y', a11y);
+      } catch (_) {}
+    }, 2000);
+    // 页面重新载入后面板默认是收起的；把原生悬浮球放出来，别让它在进游戏后消失
+    try { if (bridge && bridge.setPanelOpen) bridge.setPanelOpen(false); } catch (_) {}
     if (S.dxcOpen) waitDxc(8000);
     applyView();
 
-    // 点输入框就把键盘抬起来：游戏登录框在顶层或子帧里都可能出现。
-    // 只对文本类输入抬键盘 —— 综合插件的 ON/OFF 开关是 checkbox，
-    // 点它也会 focusin，若照样 ime(true) 就会「切个开关弹键盘」。
+    
+    
+    
     const TEXTY = { text: 1, search: 1, password: 1, email: 1, number: 1, tel: 1, url: 1 };
+    // 是否是「真该弹键盘」的文本输入。checkbox / switch / 按钮一律不算。
+    const isTextTarget = t => {
+      if (!t || !t.tagName) return false;
+      const tag = t.tagName.toUpperCase();
+      if (tag === 'INPUT') return !!TEXTY[(t.type || '').toLowerCase()];
+      return tag === 'TEXTAREA' || !!t.isContentEditable;
+    };
+    // 触摸设备上，焦点可能在 touchstart/pointerdown 阶段就被系统抢走并弹键盘，
+    // 等 focusin 再 blur 已经晚了。这里在更早的捕获阶段先关一次键盘。
+    const preQuiet = e => {
+      const t = e.target;
+      if (isTextTarget(t)) return;
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (_) {}
+      try { if (bridge && bridge.ime) bridge.ime(false); } catch (_) {}
+    };
+    document.addEventListener('touchstart', preQuiet, { capture: true, passive: true });
+    document.addEventListener('pointerdown', preQuiet, true);
     document.addEventListener('focusin', e => {
       const t = e.target;
       if (!t || !t.tagName) return;
-      const tag = t.tagName.toUpperCase();
-      if (tag === 'INPUT') {
-        const ty = (t.type || '').toLowerCase();
-        if (!TEXTY[ty]) {
-          // 非文本输入（checkbox/radio/button…）不该持有焦点：点了就甩掉，顺手收键盘
-          try { t.blur(); } catch (_) {}
-          try { if (bridge && bridge.ime) bridge.ime(false); } catch (_) {}
-          return;
-        }
-      } else if (tag !== 'TEXTAREA' && !t.isContentEditable) {
+      if (!isTextTarget(t)) {
+        
+        try { t.blur && t.blur(); } catch (_) {}
+        try { if (document.activeElement && document.activeElement !== t && document.activeElement.blur) document.activeElement.blur(); } catch (_) {}
+        try { if (bridge && bridge.ime) bridge.ime(false); } catch (_) {}
         return;
       }
       try { if (bridge && bridge.ime) bridge.ime(true); } catch (_) {}
     }, true);
 
-    // 反过来：点非输入控件（开关、页签、按钮）时先主动 blur。
-    // 安卓 WebView 按返回键只收起键盘、输入框仍保持焦点，此后任何一次点击
-    // 都会让系统把键盘重新弹出来 —— 表现就是「切个开关也弹键盘」。
+    
+    
+    
     document.addEventListener('mousedown', e => {
       const t = e.target;
+      // 锦囊袋/综合插件的开关多半挨着数字输入框，先掐掉聚焦再让它自己处理 click
+      try {
+        const swEl = t && t.closest && t.closest('.jnd-sw,[class*="switch"],[class*="toggle"],[class*="Switch"],[class*="Toggle"]');
+        if (swEl) {
+          e.preventDefault();
+          if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+          if (bridge && bridge.ime) bridge.ime(false);
+          return;
+        }
+      } catch (_) {}
       if (!t || !t.tagName) return;
       const tag = t.tagName.toUpperCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || t.isContentEditable) {
-        // checkbox 等非文本输入：按下去不许抢焦点（click 照常切换，功能不变）
+        
         if (tag === 'INPUT' && !TEXTY[(t.type || '').toLowerCase()]) {
           try { e.preventDefault(); } catch (_) {}
         } else {
@@ -2539,26 +2952,26 @@
     setInterval(tick, 1200);
     setTimeout(tick, 600);
 
-    // 别的域打开过面板改了图源，这里载入时不主动拉，等扫码页取到码再同步
+    
 
-    // 小抄容器稍后出现，自动应用适配
+    
     const mo = new MutationObserver(() => {
       if (dxcEl() && !dxcEl().__jndFit) {
         dxcEl().__jndFit = true;
         applyDxcStyle();
         log('dxc found, adapt applied');
-        try { mo.disconnect(); } catch (_) {}   // 拿到就收，别一直监听整棵 DOM
+        try { mo.disconnect(); } catch (_) {}   
       }
     });
     try { mo.observe(document.documentElement, { childList: true, subtree: true }); } catch (_) {}
 
-    // 渠道服的牌局在子帧里：原生把脚本注进那个帧，这里只负责把显示参数推下去。
-    // （以前那套「把 iframe 提升成顶层」会被 4399 判成异常会话直接弹回落地页，已废弃）
+    
+    
     pushKidCfg();
     setTimeout(pushKidCfg, 2500);
 
-    // 只绑一次。原来每次 window resize 都会往 visualViewport 上再挂一个监听，
-    // 手机上软键盘一弹就成倍触发 -> 主线程雪崩 -> 崩进程。
+    
+    
     ['resize', 'orientationchange'].forEach(k => window.addEventListener(k, syncViewport));
     if (vv()) {
       vv().addEventListener('resize', syncViewport);

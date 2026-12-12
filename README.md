@@ -4,6 +4,7 @@
 
 > 非官方项目，与游卡桌游无任何关联。仅供学习与个人使用，详见文末[免责声明](#免责声明)。
 
+当前版本：**v3.0.0 Beta**（`versionCode 27`）
 最低系统：Android 7.0（API 24）· 编译目标：API 34
 
 ---
@@ -65,21 +66,20 @@ MainActivity
 | JDK | 17 | `javac` / `java`（d8、apksigner） |
 | Android SDK Build-Tools | 34.0.0 | `aapt2`、`zipalign`、`apksigner.jar`、`lib/d8.jar` |
 | Android Platform | android-34 | `android.jar` |
-| Python | 3.8+ | dex 入包、语法闸门 |
+| Python | 3.8+ | 去注释、dex 入包、语法闸门 |
 | Node.js | 18+ | 仅用于 `node --check` 语法校验 |
 
 ### 命令
 
 ```bash
-# 默认 Beta（2.9.5 Beta / versionCode 23）
+# 默认 Beta（3.0.0 Beta / versionCode 27）
 bash build.sh
 
-# 指定变体
+# 指定变体（本项目只出 Beta，alpha 会被拒绝）
 bash build.sh beta
-bash build.sh alpha
 ```
 
-产物：`三国杀手机助手-v2.9.5-Beta.apk`（同时覆盖 `三国杀手机助手.apk`）。
+产物：`三国杀手机助手-v3.0.0-Beta.apk`（同时覆盖 `三国杀手机助手.apk`）。
 
 工具链路径通过环境变量覆盖，默认取仓库同级目录：
 
@@ -142,7 +142,19 @@ mobile/
 
 ## 许可证
 
-本项目以 **Apache License 2.0** 发布。
+本项目以 **Apache License 2.0** 发布，全文见 [LICENSE](LICENSE)，归属与修改说明见 [NOTICE](NOTICE)。
+
+选它的理由：
+
+1. **兼容性是被迫的，也是唯一的**。`app/res/raw/unified_login.js` 是「锦囊妙计」的衍生文件，
+   上游是 Apache-2.0。Apache-2.0 代码不能改标成 MIT/BSD 分发，但整包继续用 Apache-2.0
+   完全合规——这也是唯一不需要拆分许可就能把整个仓库说清楚的选项。
+2. **专利与商标条款**。Apache-2.0 含明示专利授权，且有商标条款：任何人都不能拿这个项目
+   冒充官方或暗示游卡授权。对一个顶着游戏名字的第三方工具，这条比「随便用」更重要。
+3. **对插件作者友好**。保持宽松许可，别人写的 userscript 仍可自选条款，不必被传染成同一许可证。
+
+如果你希望**强制衍生作品开源**（例如防止有人打包成收费版），把 `LICENSE` 换成
+GPL-3.0 即可——Apache-2.0 → GPL-3.0 是单向兼容的，法律上可行，但要同步改掉本文与 `NOTICE` 里的措辞。
 
 ## 免责声明
 
@@ -153,3 +165,8 @@ mobile/
 - 项目不提供账号、不代练、不修改对局数据、不绕过付费。第三方脚本的行为由其作者负责。
 - 软件按「现状」提供，不附带任何明示或暗示的担保。详见 Apache-2.0 第 7、8 条。
 - 如果你是权利人并认为本项目侵犯了你的权益，请提 issue，我会在核实后移除相关内容。
+
+## 参与
+
+见 [CONTRIBUTING.md](CONTRIBUTING.md)。提交前请确认：不含账号凭据、不含第三方脚本、
+构建能过 `bash build.sh`。

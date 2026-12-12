@@ -90,7 +90,7 @@
     <div class="meta">
       <span>生效日期：2026-11-01</span>
       <span>最近更新：2026-11-10</span>
-      <span>适用版本：v2.9.5 Beta 及以后</span>
+      <span>适用版本：v3.0.0 Beta 及以后</span>
     </div>
 
     <h2>一、声明性质与适用范围</h2>
@@ -177,7 +177,7 @@
       特别提示：使用任何第三方辅助工具均可能被渠道认定为违反用户协议。<b>是否使用由你自行判断，风险由你自行承担。</b>
     </div>
 
-    <div class="stamp">三国杀手机助手　v2.9.5 Beta　开发者：Tihaon7050030</div>
+    <div class="stamp">三国杀手机助手　v3.0.0 Beta　开发者：Tihaon7050030</div>
   </div>
 
   <div class="foot">
@@ -206,7 +206,7 @@
   var hint = document.getElementById('hint');
   var rej = document.getElementById('reject');
 
-  // 字体没装上就退回系统字体，别让整页变成方块
+  
   try {
     if (document.fonts && document.fonts.check) {
       document.fonts.load('16px DYZ').then(function () {
@@ -217,8 +217,8 @@
   } catch (e) {}
 
   function call(fn) {
-    // 关键：WebView 的 JS 桥对"多传的 undefined 参数"会直接抛 Method not found。
-    // 之前这里固定传一个参数，结果 agree()/reject() 全部抛异常，页面看着像卡死。
+    
+    
     var H = window.HomeBridge || B;
     if (!H || typeof H[fn] !== 'function') return false;
     try {
@@ -227,8 +227,8 @@
     } catch (e) { return false; }
   }
 
-  /* 中文输入法爱补标点、末尾爱留空格，偶尔还会塞零宽字符。
-     这些都按"没输入"处理，否则逐字输对也点不亮按钮。 */
+  
+ 
   var STRIP = /[\s\u00a0\u200b-\u200f\u2028\u2029\u3000,，.。;；:：!！?？、"'“”‘’`~()（）<>《》【】\[\]{}·…\-—_/\\|]/g;
   function norm(s) { return String(s || '').replace(STRIP, '').toLowerCase(); }
 
@@ -274,7 +274,7 @@
     if (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop') block(e);
   });
 
-  // 点输入框就抬键盘：原生层有时收不到焦点消息，这里显式请求一次
+  
   inp.addEventListener('focus', function () {
     field.classList.add('focus');
     call('ime', true);
@@ -302,7 +302,7 @@
     go.classList.remove('on');
     hint.innerHTML = '正在进入…';
     if (call('agree')) {
-      // 桥调用成功了但页面没被切走（原生侧出问题）也要解锁，别卡死在"正在进入…"
+      
       setTimeout(function () {
         if (!leaving) return;
         leaving = false;
@@ -311,7 +311,7 @@
       }, 2600);
       return;
     }
-    // 桥还没起来（监听器没就绪 / 被系统回收）：隔几拍重试
+    
     var tries = 0;
     var t = setInterval(function () {
       if (call('agree')) { clearInterval(t); return; }
@@ -325,7 +325,7 @@
   }
   go.addEventListener('click', submit);
 
-  // 已经同意过的人再回来看：底部按钮变"返回首页"，不给你一个"退出应用"的坑
+  
   var reviewing = false;
   try { reviewing = !!(window.HomeBridge && typeof HomeBridge.agreed === 'function' && HomeBridge.agreed()); } catch (e) {}
   if (reviewing) {
@@ -333,7 +333,7 @@
     hint.innerHTML = '已同意过本声明，可直接返回；修改确认语句不会产生额外效果';
   }
 
-  // 退出：先走原生 finishAndRemoveTask；原生通道不在时退到空白页，至少不会卡在这里
+  
   rej.addEventListener('click', function () {
     if (leaving) return;
     if (reviewing) { call('closeAgreement'); return; }
@@ -344,8 +344,8 @@
     }, 700);
   });
 
-  /* 有的机型键盘弹出时窗口不 resize，底栏被键盘整个盖住 —— 手指点不到按钮。
-     有 visualViewport 就按真实可视高度把底栏顶上来；resize 生效时 covered≈0，不动作。 */
+  
+ 
   var foot = document.querySelector('.foot');
   var curShift = '';
   function fitKb() {
@@ -367,7 +367,7 @@
     window.addEventListener('resize', fitKb);
   } catch (e) {}
 
-  // 安全键盘 / 某些输入法不派发 input 事件，靠轮询兜底，保证按钮状态始终最新
+  
   setInterval(function () {
     if (document.hidden || leaving) return;
     fitKb();
@@ -375,7 +375,7 @@
   }, 300);
 
   sync();
-  // 回看模式别自动弹键盘，用户只是来读字
+  
   if (!reviewing) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 400);
 })();
 </script>

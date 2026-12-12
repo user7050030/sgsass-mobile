@@ -1,0 +1,24 @@
+三国杀手机助手（Jinnang Mobile）
+Copyright 2026 三国杀手机助手 contributors
+
+本产品基于下列开源项目构建，并按 Apache License 2.0 分发：
+
+1. 锦囊妙计（jinnangmiaoji）
+   Copyright Clarrycy
+   https://github.com/Clarrycy/jinnangmiaoji
+   Licensed under the Apache License, Version 2.0
+
+   修改说明：本项目把桌面端（Electron）的登录与注入逻辑移植到 Android WebView 环境，
+   具体改动包括：裁剪 Electron / Node 相关依赖；改写统一登录器的宿主判断与凭据交付路径
+   （app/res/raw/unified_login.js）；重写 GM_* 兼容层以适配原生桥（app/assets/gm-shim.js）；
+   新增渠道入口、扫码浮层、悬浮球面板、运行时屏蔽器与 APK 自更新等移动端能力。
+   上述修改同样以 Apache License 2.0 发布。
+
+2. 得意黑 Smiley Sans
+   Copyright 2022–2024 atelierAnchor（保留字体名 Smiley / 得意黑）
+   https://atelier-anchor.com
+   Licensed under the SIL Open Font License 1.1（全文见 app/assets/fonts/OFL.txt）
+
+本产品包含或运行时加载、但不由本项目授权分发的第三方作品，见 THIRD_PARTY.md。
+“三国杀”及相关名称、图形、游戏资源的权利归游卡桌游（Yoka Games）所有，
+本项目与游卡桌游无任何关联，也未获其授权或认可。

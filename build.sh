@@ -22,19 +22,21 @@ JAVAC="$JH/bin/javac"
 export JAVA_HOME="$JH"
 PY="${PYTHON:-python}"
 
+# 只出 Beta：alpha 入口直接拒绝，避免误发测试包
 VARIANT="$(echo "${1:-beta}" | tr 'A-Z' 'a-z')"
-case "$VARIANT" in
-  alpha) LABEL="2.9.5 Alpha"; VCODE=22 ;;
-  *)     LABEL="2.9.5 Beta";  VCODE=23 ;;
-esac
+if [ "$VARIANT" = "alpha" ]; then
+  echo "只生成 Beta 版本（不带参数或 bash build.sh beta）" >&2
+  exit 2
+fi
+LABEL="3.0.0 Beta"; VCODE=27
 SLUG="${LABEL// /-}"
 OUT_APK="$ROOT/三国杀手机助手-v${SLUG}.apk"
 
 # Git Bash 下 javac/d8 需要 Windows 风格路径，把 /d/xxx 转成 D:/xxx
 to_win() { sed -E 's|^/([A-Za-z])/|\1:/|'; }
 
+# 复用 build 目录（不再整目录删除，避免触发删除权限）；每次覆盖产物
 BUILD="$ROOT/build"
-if [ -d "$BUILD" ]; then rm -rf "$BUILD"; fi
 mkdir -p "$BUILD/gen" "$BUILD/classes" "$BUILD/dex"
 
 echo "== 0. 资源落到 res/raw =="
@@ -61,8 +63,11 @@ install_dep() {
 }
 install_dep "${UNIFIED_LOGIN:-$ROOT/../jinnangmiaoji-main/jinnangdai/payload/unified-login.user.js}" \
             "$ROOT/app/res/raw/unified_login.js" "统一登录器"
-install_dep "${SYNTH_PLUGIN:-$ROOT/../plugins/sgs-synthesize-plugin.user.js}" \
-            "$ROOT/app/res/raw/sgs_synthesize.js" "综合插件"
+# 综合插件固定用包内这份 1.2.3（用户要求），不再跟着 ../plugins 的自动更新走
+if [ ! -s "$ROOT/app/res/raw/sgs_synthesize.js" ]; then
+  install_dep "${SYNTH_PLUGIN:-$ROOT/../plugins/sgs-synthesize-plugin.user.js}" \
+              "$ROOT/app/res/raw/sgs_synthesize.js" "综合插件"
+fi
 install_dep "${DXC_SCRIPT:-$ROOT/_lk/daxiaochao.user.js}" \
             "$ROOT/app/res/raw/daxiaochao.js" "打小抄"
 
@@ -116,10 +121,21 @@ echo "== 6. zipalign =="
 "$BT/zipalign.exe" -f 4 "$BUILD/base.apk" "$BUILD/aligned.apk"
 
 echo "== 7. sign =="
-# 正式发布请换成自己的密钥，不要用仓库里的调试密钥
-KS="${KEYSTORE:-$ROOT/debug.keystore}"
-KS_PASS="${KEYSTORE_PASS:-android}"
-KEY_PASS="${KEY_PASS:-android}"
+# 密钥优先级：环境变量 > keystore.properties > keys/<变体>.jks > debug.keystore
+# keystore.properties 支持按变体写 BETA_KEYSTORE / BETA_KEYSTORE_PASS，
+# 未写变体前缀的 KEYSTORE / KEYSTORE_PASS 对所有变体生效。
+PROPS="$ROOT/keystore.properties"
+prop() { [ -f "$PROPS" ] && sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$PROPS" | tail -1 || true; }
+VT="$(echo "$VARIANT" | tr 'a-z' 'A-Z')"
+KS="${KEYSTORE:-$(prop "${VT}_KEYSTORE")}"
+KS_PASS="${KEYSTORE_PASS:-$(prop "${VT}_KEYSTORE_PASS")}"
+KEY_PASS="${KEY_PASS:-$(prop "${VT}_KEY_PASS")}"
+if [ -z "$KS" ] && [ -f "$ROOT/keys/$VARIANT.jks" ]; then KS="$ROOT/keys/$VARIANT.jks"; fi
+[ -n "$KS" ] || KS="$ROOT/debug.keystore"
+case "$KS" in /*|[A-Za-z]:*) ;; *) KS="$ROOT/$KS" ;; esac
+[ -n "$KS_PASS" ] || KS_PASS="android"
+[ -n "$KEY_PASS" ] || KEY_PASS="$KS_PASS"
+echo "   密钥: $KS"
 "$JAVA" -jar "$BT/lib/apksigner.jar" sign --ks "$KS" --ks-pass "pass:$KS_PASS" \
   --key-pass "pass:$KEY_PASS" --out "$OUT_APK" "$BUILD/aligned.apk"
 

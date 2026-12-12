@@ -125,12 +125,16 @@ public class MainActivity extends Activity {
     private String scriptLogin = "";
     private String scriptDxc = "";          // 当前生效的小抄脚本
     private String scriptDxcBuiltin = "";   // 包内自带的那份（恢复内置时用）
-    private String scriptSyn = "";          // 体验优化综合插件（红点/发言/特效/台词屏蔽都在里面）
+    private String scriptSyn = "";          // 当前生效的综合插件
+    private String scriptSynBuiltin = "";   // 包内自带的那份
+    private String scriptCustom = "";        // 用户在首页「载入 JS」里加的外部脚本
     private String scriptShield = "";       // 锦囊袋入口屏蔽器（不改插件文件，只隐藏频道/快捷指令/面板形态切换）
     private static final String PREF_DXC_SRC = "dxcSrc";
+    private static final String PREF_SYN_SRC = "synSrc";
     private String curChannelId = "";
     private String curProvider = "";
     private boolean isLoginChannel = false;
+    private long lastCookieFlush = 0;
 
     private ValueCallback<Uri[]> pendingFileCallback;
 
@@ -146,10 +150,14 @@ public class MainActivity extends Activity {
         scriptGm = readRaw(R.raw.gm_shim);
         scriptLogin = readRaw(R.raw.unified_login);
         scriptDxcBuiltin = readRaw(R.raw.daxiaochao);
-        scriptSyn = readRaw(R.raw.sgs_synthesize);
+        scriptSynBuiltin = readRaw(R.raw.sgs_synthesize);
         scriptShield = readRaw(R.raw.jnd_shield);
+        scriptCustom = readTextFile(customJsFile());
+        if (scriptCustom == null) scriptCustom = "";
         scriptDxc = scriptDxcBuiltin;
         loadCustomDxc();
+        scriptSyn = scriptSynBuiltin;
+        loadCustomSyn();
 
         // 打开 WebView 远程调试：渠道页结构千变万化，没有 CDP 就只能瞎猜。
         // 只在调试时可开（连 USB + chrome://inspect 才能用），正式包也不影响普通用户。
@@ -365,6 +373,8 @@ public class MainActivity extends Activity {
         if (!withPoster) return html;
         String poster = "";
         try {
+            String wp = wallpaperDataUrl();
+            if (wp != null) return html.replace("__POSTER__", wp);
             InputStream in = getResources().openRawResource(R.raw.poster);
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] buf = new byte[16384];
@@ -427,17 +437,38 @@ public class MainActivity extends Activity {
         ensureFloatBall();
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
 
-        // 渠道登录走统一登录器换 grant，不靠浏览器会话。这里先把官服/渠道
-        // 残留的 sanguosha Cookie 清掉，否则官服号会跟着串进渠道服（Steam 登完变官服号）。
+        // 渠道登录走统一登录器换 grant，不靠浏览器会话。只有「换了渠道」才清
+        // 残留 Cookie/storage，否则官服号会跟着串进渠道服（Steam 登完变官服号）。
+        // 同一个渠道再次进入则保留游戏会话：直接进大厅，不用在慢网络下重跑一遍授权。
         if (isLoginChannel) {
-            clearSgsCookies();
-            // 官服登录页的「自动登录」ticket 藏在 localStorage / sessionStorage 里，
-            // 光清 Cookie 拦不住它直接跳 x/pc/index.php?ticket=...&isAutoLogin=...
-            // 清空时把助手自己的 jnd_ 配置原样放回去，别把用户的设置一起冲掉。
-            clearPageStorages(web);
-            final String target = url;
-            web.postDelayed(() -> { if (web != null) web.loadUrl(target); }, 450);
+            String lastProv = prefs().getString("lastProvider", "");
+            // 从旧版本升上来时没有 lastProvider：按上次进入的渠道反推，
+            // 免得明明同一个号，却因为缺这个键把游戏会话清掉。
+            if (lastProv.isEmpty()) {
+                String lastId = prefs().getString(KEY_LAST, "");
+                for (String[] l : LOGINS) {
+                    if (l[0].equals(lastId)) { lastProv = l[1]; break; }
+                }
+            }
+            final String lastProvF = lastProv;
+            final boolean sameProvider = curProvider.equals(lastProvF);
+            prefs().edit().putString("lastProvider", curProvider).apply();
+            if (sameProvider) {
+                Log.i(TAG, "reuse session provider=" + curProvider);
+                web.loadUrl(url);
+            } else {
+                clearSgsCookies();
+                // 官服登录页的「自动登录」ticket 藏在 localStorage / sessionStorage 里，
+                // 光清 Cookie 拦不住它直接跳 x/pc/index.php?ticket=...&isAutoLogin=...
+                // 清空时把助手自己的 jnd_ 配置原样放回去，别把用户的设置一起冲掉。
+                clearPageStorages(web);
+                final String target = url;
+                web.postDelayed(() -> { if (web != null) web.loadUrl(target); }, 450);
+            }
         } else {
+            // 直连入口（官服 / 4399 / QQ 大厅…）用的是浏览器会话，
+            // 记一笔「下次进渠道要重新清」，否则官服号会被当成渠道号带进去。
+            prefs().edit().remove("lastProvider").apply();
             web.loadUrl(url);
         }
     }
@@ -476,12 +507,25 @@ public class MainActivity extends Activity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 Log.i(TAG, "onPageStarted: " + url);
                 frameJsDone = false;   // 新一轮页面，帧内注入额度重置
+                // 换页后面板一定不在了：把状态和悬浮球一起复位，
+                // 否则「开着面板点进游戏」会让球一直保持 GONE
+                panelOpen = false;
+                if (floatBall != null && shell != null && shell.getVisibility() != View.VISIBLE) {
+                    floatBall.setVisibility(View.VISIBLE);
+                    floatBall.setAlpha(1f);
+                }
                 injectScripts(url);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                w.postDelayed(() -> {
+                // 登录跳转完成后就把 Cookie 落盘，别等退后台才写
+                long nowTs = System.currentTimeMillis();
+                if (nowTs - lastCookieFlush > 5000) {
+                    lastCookieFlush = nowTs;
+                    try { CookieManager.getInstance().flush(); } catch (Exception ignored) {}
+                }
+                    w.postDelayed(() -> {
                     if (isFinishing() || web == null) return;
                     web.evaluateJavascript("String(!!window.__JND_MOBILE__)", value -> {
                         if (isFinishing() || web == null) return;
@@ -489,6 +533,28 @@ public class MainActivity extends Activity {
                         Log.i(TAG, "inject check: panel=" + ok + " url=" + url);
                         if (!ok) injectScripts(url);
                     });
+                    // 空白兜底：加载完 3 秒后正文仍几乎为空，说明页面没真正渲染出来
+                    // （网络/登录卡住）。给用户一个明确提示和重试入口，别对着一片白发呆。
+                    web.postDelayed(() -> {
+                        if (isFinishing() || web == null) return;
+                        web.evaluateJavascript(
+                                "(function(){try{var b=document.body;var t=(b&&b.innerText||'').trim();"
+                                        + "var v=(b?b.querySelectorAll('canvas,img,iframe,svg').length:0);"
+                                        + "return String(t.length)+'|'+v}catch(e){return 'err'}})()",
+                                blank -> {
+                                    if (isFinishing() || web == null || blank == null) return;
+                                    String s = blank.replace("\"", "");
+                                    String[] parts = s.split("\\|");
+                                    try {
+                                        int len = Integer.parseInt(parts[0]);
+                                        int vis = parts.length > 1 ? Integer.parseInt(parts[1]) : 1;
+                                        if (len < 12 && vis == 0 && !isFinishing()) {
+                                            Log.w(TAG, "blank page detected url=" + url + " probe=" + s);
+                                            toast("页面没加载出来，检查网络或换其它渠道重试");
+                                        }
+                                    } catch (NumberFormatException ignored) {}
+                                });
+                    }, 3000);
                     if (isLoginChannel && !curProvider.isEmpty() && isLoginFormPage(url)) kickLogin(0);
                     // 用户上次调过的屏幕宽度/缩放，重新载入页面后要接着生效
                     int w0 = prefs().getInt("viewW", 0), z0 = prefs().getInt("viewZoom", 100);
@@ -739,10 +805,19 @@ public class MainActivity extends Activity {
                 new java.io.ByteArrayInputStream(html.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 
-    /** 只有真正的授权页才值得单开一个窗口，其它一律搬回主窗口。 */    private boolean shouldStayInPopup(String url) {
+    /** 只有真正的第三方授权页才值得单开一个窗口，其它一律搬回主窗口。 */
+    private boolean shouldStayInPopup(String url) {
         String u = url.toLowerCase(Locale.ROOT);
+        // Steam 授权必须留在弹窗：它走本机反代 + DoH，回调要落在主窗口由登录器拦截。
+        // 这条要放在游戏域名排除之前，否则 sanguosha.com 会把 Steam 授权页一起搬走。
         if (Accel.isSteam(u)) return true;
-        String[] keep = {"passport.", "open.weixin", "oauth", "connect.qq", "graph.qq",
+        // 游戏落地页 / 登录回调中转页即使带 oauth 字样也必须回主窗口：
+        // 它们要在主 WebView 里被回调拦截并注入小抄，留在弹窗（白底、无注入）里就是一块白屏。
+        String[] gameHosts = {"game.xiaomi.com", "4399iw2.com",
+                "qqopenapp.com", "game-login.heytap.com", "joint.vivo.com.cn",
+                "oauthcallback", "/steam/oauth/callback"};
+        for (String h : gameHosts) if (u.contains(h)) return false;
+        String[] keep = {"passport.", "open.weixin", "connect.qq", "graph.qq",
                 "openapi.", "/auth", "login.qq", "weibo.com/oauth", "appleid.apple.com"};
         for (String k : keep) if (u.contains(k)) return true;
         return false;
@@ -769,7 +844,8 @@ public class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setSupportMultipleWindows(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(p, true);
-        p.setBackgroundColor(Color.WHITE);
+        // 用深色底：授权页加载前的空窗不再是刺眼白屏，和主窗口观感一致
+        p.setBackgroundColor(0xFF0A0D08);
 
         p.setWebViewClient(new WebViewClient() {
             @Override
@@ -1259,14 +1335,24 @@ public class MainActivity extends Activity {
             web.evaluateJavascript(scriptLogin,
                     v -> Log.i(TAG, "unified-login injected ret=" + v));
         }
-        if (isGamePage(u) && !scriptDxc.isEmpty()) {
+        boolean enDxc = prefs().getBoolean("enDxc", true);
+        boolean enSyn = prefs().getBoolean("enSyn", true);
+        boolean enDai = prefs().getBoolean("enDai", true);
+        if (isGamePage(u) && !scriptDxc.isEmpty() && enDxc) {
             String wrapped = "try{\n" + scriptDxc
                     + "\n}catch(e){console.log('DXCERR '+(e&&e.message));}";
             web.evaluateJavascript(wrapped, v -> Log.i(TAG, "dxc injected page=" + u + " ret=" + v));
         }
         // 综合插件（原版用户脚本，未做逻辑修改）：红点清理、屏蔽对手发言、
         // 屏蔽皮肤特效、屏蔽武将台词等功能全部由它提供，自带游戏内设置面板
-        if (isGamePage(u) && !scriptSyn.isEmpty()) {
+        if (isGamePage(u) && !scriptSyn.isEmpty() && enSyn) {
+            // 手机版没有物理键盘、也不给目录写权限：先把综合插件保存过的快捷键清掉，
+            // 免得残留的 hotkey/shotKey 在游戏里被按下时偷偷截图/开面板。
+            // 插件从 localStorage 读设置，必须在它注入前清。
+            web.evaluateJavascript("try{var k='sgs-synthesize:settings:v2',"
+                    + "o=JSON.parse(localStorage.getItem(k)||'{}');"
+                    + "if(o&&o.hotkey){o.hotkey='';localStorage.setItem(k,JSON.stringify(o));}"
+                    + "if(o&&o.shotKey){o.shotKey='';localStorage.setItem(k,JSON.stringify(o));}}catch(e){}", null);
             String wrapped = "try{\n" + scriptSyn
                     + "\n}catch(e){console.log('SYNERR '+(e&&e.message));}";
             web.evaluateJavascript(wrapped, v -> Log.i(TAG, "synthesize injected ret=" + v));
@@ -1274,7 +1360,7 @@ public class MainActivity extends Activity {
         // 锦囊袋 1.7.3：武将技能提示 / 推荐用牌等，全部由它提供。
         // 9.8MB 的脚本用 evaluateJavascript 送不进去（JNI 字符串太大、还容易被系统直接掐掉），
         // 改成页面自己 fetch 本地拦截的资源再 eval —— 页面 CSP 里有 unsafe-eval，这条路是通的。
-        if (isGamePage(u)) {
+        if (isGamePage(u) && enDai) {
             web.evaluateJavascript(
                     "(function(){if(window.__JND_DAI_LOAD__)return;window.__JND_DAI_LOAD__=1;"
                             + "fetch('https://jinnang.local/__jnd/jinnangdai.js').then(function(r){return r.text();})"
@@ -1283,6 +1369,11 @@ public class MainActivity extends Activity {
                             + "catch(e){console.log('DAIERR '+(e&&e.message));}})"
                             + ".catch(function(e){console.log('DAIFETCH '+e);});})();",
                     v -> Log.i(TAG, "jinnangdai loader ret=" + v));
+        }
+        if (isGamePage(u) && !scriptCustom.isEmpty() && prefs().getBoolean("enCustom", false)) {
+            String wrapped = "try{\n" + scriptCustom
+                    + "\n}catch(e){console.log('CUSTOMERR '+(e&&e.message));}";
+            web.evaluateJavascript(wrapped, v -> Log.i(TAG, "custom js injected ret=" + v));
         }
         // 入口屏蔽器：锦囊袋的「频道」「快捷指令」入口、综合插件的「面板形态」切换。
         // 只隐藏 DOM，不动插件本体，更新、插件市场等一切照旧。
@@ -1378,6 +1469,7 @@ public class MainActivity extends Activity {
                 }
             }
         } catch (Exception ignored) {}
+        prefs().edit().remove("lastProvider").apply();
         clearSgsCookies();
         clearPageStorages(web);
         Log.i(TAG, "clearAllLogins removed=" + n);
@@ -1476,6 +1568,59 @@ public class MainActivity extends Activity {
         @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
+    /** 悬浮球跟随首页主题：暗金 / 新拟物白 / 新拟物黑 / 无障碍高对比黑白 */
+    private android.graphics.drawable.Drawable ballBackground() {
+        String t = prefs().getString("homeTheme", "default");
+        boolean neu = t != null && t.startsWith("neu");
+        boolean dark = t != null && t.endsWith("Dark");
+        boolean a11y = "a11y".equals(t);
+
+        android.graphics.drawable.GradientDrawable core =
+                new android.graphics.drawable.GradientDrawable();
+        core.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        android.graphics.drawable.GradientDrawable ring =
+                new android.graphics.drawable.GradientDrawable();
+        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        ring.setColor(0x00000000);
+        int iconColor;
+
+        if (a11y) {
+            // 无障碍：纯白底 + 3px 黑边 + 黑图标，去掉所有渐变/高光，边界清晰
+            core.setColor(0xFFFFFFFF);
+            core.setStroke(dp(2), 0xFF111111);
+            ring.setStroke(dp(3), 0xFF111111);
+            iconColor = 0xFF111111;
+        } else if (!neu) {
+            core.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+            core.setGradientRadius(dp(34));
+            core.setGradientCenter(0.36f, 0.3f);
+            core.setColors(new int[]{0xFFE7C57E, 0xFFBE9450, 0xFF7A5622, 0xFF45300F});
+            core.setStroke(dp(1), 0xFFFFE7B4);
+            ring.setStroke(dp(3), 0xFF2A1C0C);
+            iconColor = 0xFF2A1A08;
+        } else if (!dark) {
+            core.setColor(0xFFE3E8F0);
+            core.setStroke(dp(1), 0xFFFFFFFF);
+            ring.setStroke(dp(3), 0xFFC3CCD9);
+            iconColor = 0xFF455560;
+        } else {
+            core.setColor(0xFF2A333F);
+            core.setStroke(dp(1), 0xFF3A4553);
+            ring.setStroke(dp(3), 0xFF141920);
+            iconColor = 0xFFDFE6EF;
+        }
+
+        android.graphics.drawable.LayerDrawable layered =
+                new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                        core, ring, new NoteIcon(dp(2), iconColor)});
+        layered.setLayerInset(0, dp(3), dp(3), dp(3), dp(3));
+        return new android.graphics.drawable.InsetDrawable(layered, dp(16), dp(16), dp(16), dp(16));
+    }
+
+    private void applyBallTheme() {
+        try { if (floatBall != null) floatBall.setBackground(ballBackground()); } catch (Throwable ignored) {}
+    }
+
     /** 原生悬浮球：轻点开锦囊袋，长按切小抄 */
     private void ensureFloatBall() {
         if (floatBall != null) { floatBall.setVisibility(View.VISIBLE); return; }
@@ -1486,31 +1631,8 @@ public class MainActivity extends Activity {
         floatBall.setGravity(android.view.Gravity.CENTER);
         floatBall.setSoundEffectsEnabled(true);
 
-        // 官方按钮的样子：金色径向渐变底 + 亮金描边 + 外圈暗环
-        android.graphics.drawable.GradientDrawable core =
-                new android.graphics.drawable.GradientDrawable();
-        core.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        core.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
-        core.setGradientRadius(dp(34));
-        core.setGradientCenter(0.36f, 0.3f);
-        core.setColors(new int[]{0xFFE7C57E, 0xFFBE9450, 0xFF7A5622, 0xFF45300F});
-        core.setStroke(dp(1), 0xFFFFE7B4);
+        floatBall.setBackground(ballBackground());
 
-        android.graphics.drawable.GradientDrawable ring =
-                new android.graphics.drawable.GradientDrawable();
-        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        ring.setColor(0x00000000);
-        ring.setStroke(dp(3), 0xFF2A1C0C);
-
-        android.graphics.drawable.LayerDrawable layered =
-                new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
-                        core, ring, new NoteIcon(dp(2), 0xFF2A1A08)});
-        // 给内层留出 3dp 的内缩，ring 才会压在边缘形成「双层金框」
-        layered.setLayerInset(0, dp(3), dp(3), dp(3), dp(3));
-        // 视觉 52dp、可点 84dp：四周留透明边，手指点偏一点也算命中（透明区照样收点击）
-        android.graphics.drawable.InsetDrawable hit =
-                new android.graphics.drawable.InsetDrawable(layered, dp(16), dp(16), dp(16), dp(16));
-        floatBall.setBackground(hit);
         // 不给 elevation：elevation 会在球外晕出一圈阴影，浅色牌桌/房间列表上
         // 就像「球后面还有一块东西」（实测复现）；立体感靠金渐变+双层描边就够了。
 
@@ -2039,6 +2161,42 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void captureFallback(View v, Bitmap bm) {
+        try {
+            v.draw(new android.graphics.Canvas(bm));
+            publishShot(bm);
+        } catch (Throwable t) {
+            toast("投屏失败：" + t.getMessage());
+        }
+    }
+
+    /** 把这一帧挂到局域网页面，然后回调页面里的 __JND_LAN_SHOT__（地址） */
+    private void publishShot(Bitmap bm) {
+        try {
+            if (bm == null) { toast("截屏失败"); return; }
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            bm.compress(Bitmap.CompressFormat.JPEG, 82, bo);
+            String dataUrl = "data:image/jpeg;base64,"
+                    + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
+
+            if (LanQr.start() == 0) { toast("局域网服务起不来，检查网络后重试"); return; }
+            LanQr.setShot(dataUrl, "屏幕投屏", "同一 WiFi 下打开即可看到手机当前画面");
+            final String u = LanQr.url();
+            if (u == null || u.isEmpty()) {
+                toast("没拿到局域网地址，确认手机和电脑在同一 WiFi");
+                return;
+            }
+            Log.i(TAG, "screen lan " + u);
+            if (web != null) {
+                String js = "window.__JND_LAN_SHOT__&&window.__JND_LAN_SHOT__("
+                        + JSONObject.quote(u) + ")";
+                web.evaluateJavascript(js, null);
+            }
+        } catch (Throwable t) {
+            toast("投屏失败：" + (t.getMessage() == null ? t.toString() : t.getMessage()));
+        }
+    }
+
     private void backToHome() {
         panelOpen = false;
         if (web != null) {
@@ -2167,10 +2325,136 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void accelRefresh() { Accel.refresh(); }
+
+        /* ---------- 首页「外观与脚本」 ---------- */
+
+        @JavascriptInterface
+        public String uiState() {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("theme", prefs().getString("homeTheme", "default"));
+                o.put("wall", wallpaperFile().exists());
+                o.put("ver", appVersion());
+                JSONObject sc = new JSONObject();
+                sc.put("dxc", prefs().getBoolean("enDxc", true));
+                sc.put("dai", prefs().getBoolean("enDai", true));
+                sc.put("syn", prefs().getBoolean("enSyn", true));
+                sc.put("dxcVer", scriptVersion(scriptDxc));
+                sc.put("daiVer", "1.7.3");
+                sc.put("synVer", scriptVersion(scriptSyn));
+                o.put("scripts", sc);
+                JSONObject cu = new JSONObject();
+                cu.put("on", prefs().getBoolean("enCustom", false));
+                cu.put("url", prefs().getString("customUrl", ""));
+                cu.put("ver", scriptVersion(scriptCustom));
+                o.put("custom", cu);
+            } catch (Exception ignored) {}
+            return o.toString();
+        }
+
+        @JavascriptInterface
+        public void setTheme(String mode) {
+            prefs().edit().putString("homeTheme", mode == null ? "default" : mode).apply();
+            runOnUiThread(() -> applyBallTheme());
+        }
+
+        @JavascriptInterface
+        public void pickWallpaper() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("image/*");
+                    startActivityForResult(i, 9002);
+                } catch (Throwable t) {
+                    toast("打不开文件选择器");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void clearWallpaper() {
+            wallpaperFile().delete();
+            runOnUiThread(() -> showShell(false));
+        }
+
+        @JavascriptInterface
+        public void scriptToggle(String key, boolean on) {
+            String k = key == null ? "" : key;
+            if ("dxc".equals(k)) prefs().edit().putBoolean("enDxc", on).apply();
+            else if ("dai".equals(k)) prefs().edit().putBoolean("enDai", on).apply();
+            else if ("syn".equals(k)) prefs().edit().putBoolean("enSyn", on).apply();
+            else if ("custom".equals(k)) prefs().edit().putBoolean("enCustom", on).apply();
+        }
+
+        /**
+         * mode=load 下载并保存为自定义脚本；mode=check 只比对内容是否变化。
+         * 完成后回调首页 window.__JND_HOME_CB__(id, {ok,changed,ver,error})
+         */
+        @JavascriptInterface
+        public void scriptLoad(final String url, final String mode, final String cb) {
+            final String u = url == null ? "" : url.trim();
+            if (!u.startsWith("http://") && !u.startsWith("https://")) {
+                homeCb(cb, "{\"ok\":false,\"error\":\"只支持 http(s) 直链\"}");
+                return;
+            }
+            pool.execute(() -> {
+                HttpURLConnection c = null;
+                try {
+                    c = Accel.openSmart(u, 20000);
+                    c.setConnectTimeout(10000);
+                    c.setReadTimeout(20000);
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36");
+                    int code = c.getResponseCode();
+                    if (code / 100 != 2) throw new java.io.IOException("HTTP " + code);
+                    java.io.InputStream in = c.getInputStream();
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n, total = 0;
+                    while ((n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > 6 * 1024 * 1024) throw new java.io.IOException("脚本超过 6MB");
+                        bo.write(buf, 0, n);
+                    }
+                    in.close();
+                    String js = bo.toString("UTF-8");
+                    boolean changed = !js.equals(scriptCustom);
+                    if ("check".equalsIgnoreCase(mode)) {
+                        homeCb(cb, "{\"ok\":true,\"changed\":" + changed + ",\"ver\":"
+                                + JSONObject.quote(scriptVersion(js)) + "}");
+                        return;
+                    }
+                    if (js.length() < 200) throw new java.io.IOException("内容不像脚本");
+                    java.io.FileOutputStream fo = new java.io.FileOutputStream(customJsFile());
+                    fo.write(js.getBytes("UTF-8"));
+                    fo.close();
+                    scriptCustom = js;
+                    prefs().edit().putString("customUrl", u)
+                            .putBoolean("enCustom", true).apply();
+                    homeCb(cb, "{\"ok\":true,\"ver\":"
+                            + JSONObject.quote(scriptVersion(js)) + ",\"changed\":true}");
+                } catch (Exception e) {
+                    final String m = e.getMessage() == null ? e.toString() : e.getMessage();
+                    homeCb(cb, "{\"ok\":false,\"error\":" + JSONObject.quote(m) + "}");
+                } finally {
+                    if (c != null) try { c.disconnect(); } catch (Throwable ignored) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void scriptClear() {
+            customJsFile().delete();
+            scriptCustom = "";
+            prefs().edit().remove("customUrl").putBoolean("enCustom", false).apply();
+        }
     }
 
     /** 游戏页的桥：截图、提示、重新注入、常亮、GM 代理 */
     public class GameBridge {
+
+        @JavascriptInterface
+        public String homeTheme() { return prefs().getString("homeTheme", "default"); }
 
         @JavascriptInterface
         public void goHome() {
@@ -2234,6 +2518,34 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void qrFloatClose() {
             runOnUiThread(MainActivity.this::hideQrOverlay);
+        }
+
+        /** 投屏当前屏幕：截一帧后挂到局域网页面，另一台设备用浏览器打开看 */
+        @JavascriptInterface
+        public void screenLan() {
+            runOnUiThread(() -> {
+                try {
+                    final View v = getWindow().getDecorView();
+                    final int w = v.getWidth(), h = v.getHeight();
+                    if (w <= 0 || h <= 0) { toast("画面还没准备好，稍等再点"); return; }
+                    if (floatBall != null) floatBall.setVisibility(View.GONE);
+                    final Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        try {
+                            android.view.PixelCopy.request(getWindow(), bm, result -> {
+                                if (result == android.view.PixelCopy.SUCCESS) publishShot(bm);
+                                else captureFallback(v, bm);
+                            }, new android.os.Handler(android.os.Looper.getMainLooper()));
+                            return;
+                        } catch (Throwable t) {
+                            Log.w(TAG, "pixelcopy fail " + t);
+                        }
+                    }
+                    captureFallback(v, bm);
+                } catch (Throwable t) {
+                    toast("投屏失败：" + (t.getMessage() == null ? t.toString() : t.getMessage()));
+                }
+            });
         }
 
         /* ---------- 投码到另一块屏幕：局域网页面 ---------- */
@@ -2406,6 +2718,137 @@ public class MainActivity extends Activity {
                 } catch (final Exception e) {
                     final String m = e.getMessage() == null ? e.toString() : e.getMessage();
                     Log.w(TAG, "dxc update fail " + m);
+                    runOnUiThread(() -> toast("更新失败：" + m));
+                } finally {
+                    if (c != null) try { c.disconnect(); } catch (Throwable ignored) {}
+                }
+            });
+        }
+
+        /** 由原生去取综合插件的最新版本（绕开 WebView 的 CORS/缓存，CDN 与 raw 取高者） */
+        @JavascriptInterface
+        public void synRemoteVer(final String id) {
+            pool.execute(() -> {
+                String[] urls = {
+                        "https://cdn.jsdelivr.net/gh/user7050030/sgs-synthesize-plugin@main/sgs-synthesize-plugin.user.js",
+                        "https://raw.githubusercontent.com/user7050030/sgs-synthesize-plugin/main/sgs-synthesize-plugin.user.js"
+                };
+                String best = "", bestUrl = "";
+                for (String u : urls) {
+                    HttpURLConnection c = null;
+                    try {
+                        String full = u + (u.contains("?") ? "&" : "?") + "t=" + System.currentTimeMillis();
+                        c = Accel.openSmart(full, 12000);
+                        c.setConnectTimeout(8000);
+                        c.setReadTimeout(12000);
+                        c.setRequestProperty("Cache-Control", "no-cache");
+                        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36");
+                        int code = c.getResponseCode();
+                        if (code / 100 != 2) continue;
+                        java.io.InputStream in = c.getInputStream();
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[4096];
+                        int n, total = 0;
+                        while ((n = in.read(buf)) > 0) {
+                            bo.write(buf, 0, n);
+                            total += n;
+                            if (total > 16384) break;
+                        }
+                        in.close();
+                        java.util.regex.Matcher m = java.util.regex.Pattern
+                                .compile("@version\\s+([0-9][0-9.]*)")
+                                .matcher(bo.toString("UTF-8"));
+                        if (m.find()) {
+                            String v = m.group(1);
+                            if (best.isEmpty() || cmpVer(v, best) > 0) { best = v; bestUrl = u; }
+                        }
+                    } catch (Throwable t) {
+                        Log.w(TAG, "synRemoteVer fail " + u + " " + t);
+                    } finally {
+                        if (c != null) try { c.disconnect(); } catch (Throwable ignored) {}
+                    }
+                }
+                JSONObject o = new JSONObject();
+                try { o.put("ver", best); o.put("url", bestUrl); } catch (Exception ignored) {}
+                final String js = "window.__jndNative&&window.__jndNative["
+                        + JSONObject.quote(id) + "]&&window.__jndNative[" + JSONObject.quote(id) + "](" + o + ")";
+                runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+                Log.i(TAG, "synRemoteVer " + best + " " + bestUrl);
+            });
+        }
+
+        @JavascriptInterface
+        public String synInfo() {
+            JSONObject o = new JSONObject();
+            try {
+                String src = prefs().getString(PREF_SYN_SRC, "");
+                o.put("src", src == null ? "" : src);
+                o.put("custom", src != null && !src.isEmpty());
+                o.put("builtin", scriptVersion(scriptSynBuiltin));
+                o.put("ver", scriptVersion(scriptSyn));
+                o.put("kb", Math.round(scriptSyn.length() / 1024.0));
+            } catch (Exception e) {
+                Log.w(TAG, "synInfo fail " + e);
+            }
+            return o.toString();
+        }
+
+        /** 综合插件热更新：传空 = 恢复内置；否则下载 userscript 存盘 */
+        @JavascriptInterface
+        public void synSetSrc(final String url) {
+            final String u = url == null ? "" : url.trim();
+            if (u.isEmpty()) {
+                prefs().edit().remove(PREF_SYN_SRC).apply();
+                synCacheFile().delete();
+                runOnUiThread(() -> {
+                    loadCustomSyn();
+                    toast("已恢复内置综合插件");
+                    if (web != null) web.reload();
+                });
+                return;
+            }
+            if (!u.startsWith("http://") && !u.startsWith("https://")) {
+                runOnUiThread(() -> toast("只支持 http(s) 直链"));
+                return;
+            }
+            pool.execute(() -> {
+                HttpURLConnection c = null;
+                try {
+                    c = Accel.openSmart(u, 20000);
+                    c.setConnectTimeout(12000);
+                    c.setReadTimeout(20000);
+                    c.setRequestProperty("User-Agent",
+                            "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 "
+                                    + "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36");
+                    c.setInstanceFollowRedirects(true);
+                    int code = c.getResponseCode();
+                    if (code / 100 != 2) throw new java.io.IOException("HTTP " + code);
+                    java.io.InputStream in = c.getInputStream();
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[16384];
+                    int n, total = 0;
+                    while ((n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > 4 * 1024 * 1024) throw new java.io.IOException("脚本超过 4MB");
+                        out.write(buf, 0, n);
+                    }
+                    in.close();
+                    String js = out.toString("UTF-8");
+                    if (js.length() < 2000 || !js.contains("__SGS_SYNTHESIZE__"))
+                        throw new java.io.IOException("这不像是综合插件脚本");
+                    try (java.io.FileOutputStream fo = new java.io.FileOutputStream(synCacheFile())) {
+                        fo.write(js.getBytes("UTF-8"));
+                    }
+                    prefs().edit().putString(PREF_SYN_SRC, u).apply();
+                    Log.i(TAG, "syn updated " + js.length() + " bytes <- " + u);
+                    runOnUiThread(() -> {
+                        loadCustomSyn();
+                        toast("综合插件已更新到 v" + scriptVersion(scriptSyn) + "，页面重载中");
+                        if (web != null) web.reload();
+                    });
+                } catch (final Exception e) {
+                    final String m = e.getMessage() == null ? e.toString() : e.getMessage();
+                    Log.w(TAG, "syn update fail " + m);
                     runOnUiThread(() -> toast("更新失败：" + m));
                 } finally {
                     if (c != null) try { c.disconnect(); } catch (Throwable ignored) {}
@@ -2629,16 +3072,32 @@ public class MainActivity extends Activity {
     private String loginProvider = "";
 
     /** 登录完成的回调长什么样：非 http(s) 的一律算（auth:// hms:// com.huawei...:），
-     *  http 的按渠道特征匹配中转页 / callback 页。 */
+     *  http 的按渠道特征匹配中转页 / callback 页。
+     *
+     *  关键：必须检查 URL 的「实际落点」，不能在整条 URL 上 contains ——
+     *  小米/OPPO 的授权页地址本身就把回调地址当作 redirect_uri/callback 参数带着，
+     *  旧逻辑在刚打开授权页时就会误判成登录完成，把授权页 URL 当凭据交回：
+     *  小米报 XIAOMI_CALLBACK_TARGET_MISMATCH，OPPO 报 WEB_RESULT_INVALID，
+     *  用户看到的就是「二维码不可用 / 正在打开…」然后登录未完成。 */
     private boolean isWebLoginDone(String provider, String url) {
-        if (url == null) return false;
-        if (!url.startsWith("http://") && !url.startsWith("https://")) return true;
-        if (provider.equals("qq") && url.contains("imgcache.qq.com/open/connect/widget/mobile/login/proxy.htm")) return true;
-        if (provider.equals("xiaomi") && url.contains("game.xiaomi.com") && url.contains("oauthcallback")) return true;
-        if (provider.equals("steam") && url.contains("10th-ly-login.sanguosha.com/steam/oauth/callback.html")) return true;
-        if (provider.equals("oppo") && url.contains("game-login.heytap.com")) return true;
-        if (provider.equals("vivo") && url.contains("joint.vivo.com.cn")
-                && (url.contains("openToken") || url.contains("subOpenId") || url.contains("open_token"))) return true;
+        if (url == null || provider == null) return false;
+        Uri u;
+        try { u = Uri.parse(url); } catch (Exception e) { return false; }
+        String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(Locale.ROOT);
+        if (!scheme.equals("http") && !scheme.equals("https")) return true;
+        String host = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
+        String path = u.getPath() == null ? "" : u.getPath();
+        if (provider.equals("qq"))
+            return host.equals("imgcache.qq.com") && path.equals("/open/connect/widget/mobile/login/proxy.htm");
+        if (provider.equals("xiaomi"))
+            return host.equals("game.xiaomi.com") && path.equals("/oauthcallback/mioauth");
+        if (provider.equals("steam"))
+            return host.equals("10th-ly-login.sanguosha.com") && path.equals("/steam/oauth/callback.html");
+        if (provider.equals("oppo"))
+            return host.equals("game-login.heytap.com") && path.startsWith("/game-union-h5/h5/client-login/");
+        if (provider.equals("vivo"))
+            return host.equals("joint.vivo.com.cn")
+                    && (url.contains("openToken") || url.contains("subOpenId") || url.contains("open_token"));
         return false;
     }
 
@@ -3085,6 +3544,47 @@ public class MainActivity extends Activity {
     /* ---------- 小抄脚本热更新：包内脚本可以被一份更新的 .user.js 顶替 ---------- */
 
     private java.io.File dxcCacheFile() { return new java.io.File(getFilesDir(), "dxc_custom.js"); }
+    private java.io.File synCacheFile() { return new java.io.File(getFilesDir(), "syn_custom.js"); }
+
+    private static int cmpVer(String a, String b) {
+        try {
+            String[] x = (a == null ? "" : a).split("\\.");
+            String[] y = (b == null ? "" : b).split("\\.");
+            int n = Math.max(x.length, y.length);
+            for (int i = 0; i < n; i++) {
+                int xi = 0, yi = 0;
+                try { xi = i < x.length ? Integer.parseInt(x[i].replaceAll("[^0-9].*$", "")) : 0; } catch (Throwable ignored) {}
+                try { yi = i < y.length ? Integer.parseInt(y[i].replaceAll("[^0-9].*$", "")) : 0; } catch (Throwable ignored) {}
+                if (xi != yi) return xi < yi ? -1 : 1;
+            }
+        } catch (Throwable ignored) {}
+        return 0;
+    }
+
+    /** 综合插件同样支持在线换新版：有缓存用缓存，异常退回内置 */
+    private void loadCustomSyn() {
+        String src = prefs().getString(PREF_SYN_SRC, "");
+        scriptSyn = scriptSynBuiltin;
+        if (src == null || src.isEmpty()) return;
+        String js = readTextFile(synCacheFile());
+        if (js != null && js.length() > 2000 && js.contains("__SGS_SYNTHESIZE__")) {
+            // 新包里内置版本更高时，别被上次留下的旧缓存压住（否则界面一直显示旧版本）
+            String bv = scriptVersion(scriptSynBuiltin);
+            String cv = scriptVersion(js);
+            // 同版本也以内置为准：避免上次留下的精简版缓存把新内置的完整版顶掉
+            if (!bv.isEmpty() && !cv.isEmpty() && cmpVer(cv, bv) <= 0) {
+                Log.i(TAG, "syn custom older (" + cv + " < " + bv + "), use builtin");
+                prefs().edit().remove(PREF_SYN_SRC).apply();
+                synCacheFile().delete();
+                scriptSyn = scriptSynBuiltin;
+                return;
+            }
+            scriptSyn = js;
+            Log.i(TAG, "syn custom loaded " + js.length() + " bytes from " + src);
+        } else {
+            Log.w(TAG, "syn custom cache missing, fallback to builtin");
+        }
+    }
 
     /** 有缓存就用缓存，没缓存用包内那份；任何异常都退回内置，绝不让小抄起不来 */
     private void loadCustomDxc() {
@@ -3126,8 +3626,63 @@ public class MainActivity extends Activity {
         }
     }
 
+    private java.io.File wallpaperFile() { return new java.io.File(getFilesDir(), "home_wallpaper"); }
+    private java.io.File customJsFile() { return new java.io.File(getFilesDir(), "custom_user.js"); }
+
+    private String wallpaperDataUrl() {
+        java.io.File f = wallpaperFile();
+        if (!f.isFile() || f.length() < 16) return null;
+        try {
+            byte[] b = new byte[(int) f.length()];
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            int off = 0;
+            while (off < b.length) {
+                int n = in.read(b, off, b.length - off);
+                if (n <= 0) break;
+                off += n;
+            }
+            in.close();
+            String mime = "image/jpeg";
+            if (b.length > 6 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F') mime = "image/gif";
+            else if (b.length > 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P') mime = "image/png";
+            else if (b.length > 12 && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') mime = "image/webp";
+            return "data:" + mime + ";base64," + Base64.encodeToString(b, Base64.NO_WRAP);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void homeCb(final String cb, final String json) {
+        if (cb == null || cb.isEmpty()) return;
+        final String js = "window.__JND_HOME_CB__&&window.__JND_HOME_CB__("
+                + JSONObject.quote(cb) + "," + json + ")";
+        runOnUiThread(() -> { if (shell != null) shell.evaluateJavascript(js, null); });
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == 9002) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try {
+                    java.io.InputStream in = getContentResolver().openInputStream(data.getData());
+                    java.io.FileOutputStream fo = new java.io.FileOutputStream(wallpaperFile());
+                    byte[] buf = new byte[16384];
+                    int n, total = 0;
+                    while ((n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > 8 * 1024 * 1024) throw new java.io.IOException("壁纸超过 8MB");
+                        fo.write(buf, 0, n);
+                    }
+                    in.close();
+                    fo.close();
+                    toast("壁纸已更新");
+                    showShell(false);
+                } catch (Throwable t) {
+                    toast("壁纸读取失败：" + t.getMessage());
+                }
+            }
+            return;
+        }
         if (requestCode == 9001 && pendingFileCallback != null) {
             pendingFileCallback.onReceiveValue(
                     resultCode == RESULT_OK && data != null && data.getData() != null
@@ -3173,6 +3728,25 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+    }
+
+    /**
+     * 退到后台就把 Cookie 落盘。WebView 的会话 Cookie 默认只在内存里，
+     * 进程被系统回收后就没了 —— 表现就是「天天都要重新登」。
+     * flush() 会把当前 Cookie 全量写进 WebView 的持久化库，下次冷启动还能用。
+     */
+    @Override
+    protected void onPause() {
+        try { CookieManager.getInstance().flush(); } catch (Exception ignored) {}
+        if (web != null) web.onPause();
+        super.onPause();
+    }
+
+    /** 切后台/被系统回收前再落一次盘，登录态尽量别丢 */
+    @Override
+    protected void onStop() {
+        try { CookieManager.getInstance().flush(); } catch (Exception ignored) {}
+        super.onStop();
     }
 
     @Override
